@@ -1,20 +1,18 @@
 
 function sim = modeloMG1(cfg, usr, tr, politica)
+%MODELOMG1 Simulacion de eventos discretos de una cola M/G/1 multiclase.
+%
+%   La estacion base es un unico servidor que reparte su tiempo de
+%   transmision entre las descargas activas. La fraccion de recursos de
+%   cada descarga la decide la politica (por defecto, planificador.m con
+%   el algoritmo cfg.algoritmo). Una descarga que recibe la fraccion f
+%   avanza a velocidad f * C_k, es decir, su servicio restante (medido en
+%   segundos de uso exclusivo de la estacion base) disminuye a ritmo f.
 
-%% 1. POLITICA DE PLANIFICACION INICIAL
+%% 1. POLITICA DE PLANIFICACION
 
-% Si no se proporciona un planificador,
-% se utiliza Processor Sharing (PS)
-
-if nargin < 4
-
-    if ~strcmpi(cfg.algoritmo,'PS')
-        error('Por ahora solo esta implementado PS');
-    end
-
-    politica = @(cfg,usr,activos,restante) ...
-        ones(numel(activos),1)/numel(activos);
-
+if nargin < 4 || isempty(politica)
+    politica = @planificador;
 end
 
 %% 2. INICIALIZACION
@@ -27,7 +25,7 @@ t = 0;
 % Indice de la siguiente solicitud
 siguiente = 1;
 
-% Usuarios activos en el sistema
+% Usuarios activos en el sistema (en orden de llegada)
 activos = zeros(0,1);
 
 % Tiempo de servicio restante
@@ -35,6 +33,11 @@ restante = tr.servicio;
 
 % Instantes de finalizacion
 salida = nan(N,1);
+
+% Evolucion del numero de usuarios activos (para la visualizacion)
+tiempoEventos = zeros(2*N+1,1);
+usuariosEventos = zeros(2*N+1,1);
+numEventos = 1;
 
 %% 3. SIMULACION DE EVENTOS DISCRETOS
 
@@ -50,6 +53,10 @@ while siguiente <= N || ~isempty(activos)
 
         siguiente = siguiente + 1;
 
+        numEventos = numEventos + 1;
+        tiempoEventos(numEventos) = t;
+        usuariosEventos(numEventos) = 1;
+
         continue;
 
     end
@@ -58,6 +65,8 @@ while siguiente <= N || ~isempty(activos)
 
     fracciones = politica(cfg, usr, activos, ...
         restante(activos));
+
+    fracciones = fracciones(:);
 
     %% Tiempo hasta la siguiente llegada
 
@@ -95,7 +104,7 @@ while siguiente <= N || ~isempty(activos)
 
     if dtFin <= dtLlegada
 
-        % Finalizacion de una descarga
+        % Finalizacion de una (o varias) descargas
         t = t + dt;
 
         terminados = tiemposFin <= dt;
@@ -109,11 +118,15 @@ while siguiente <= N || ~isempty(activos)
         % Llegada de una nueva solicitud
         t = tr.llegada(siguiente);
 
-        activos(end+1,1) = siguiente;
+        activos(end+1,1) = siguiente; %#ok<AGROW>
 
         siguiente = siguiente + 1;
 
     end
+
+    numEventos = numEventos + 1;
+    tiempoEventos(numEventos) = t;
+    usuariosEventos(numEventos) = numel(activos);
 
 end
 
@@ -130,5 +143,9 @@ sim.tiempoTotal = t;
 sim.clase = usr.clase;
 
 sim.algoritmo = cfg.algoritmo;
+
+sim.tiempoEventos = tiempoEventos(1:numEventos);
+
+sim.usuariosEventos = usuariosEventos(1:numEventos);
 
 end
