@@ -43,6 +43,8 @@ if nargin < 6 || isempty(ejes)
         'Color','w', ...
         'Position',[60 60 1400 800]);
 
+    temaClaro(fig);
+
     ejes = gobjects(6,1);
 
     for i = 1:6
@@ -121,7 +123,7 @@ barrasConTeoria(ejes(2), tiemposClase, icClase, teoricoClase, ...
 
 xlabel(ejes(2), 'Clase de usuario');
 ylabel(ejes(2), 'Tiempo medio de descarga (s)');
-title(ejes(2), 'Tiempo medio por clase (barras: simulado, \diamond: teorico)');
+title(ejes(2), 'Tiempo medio por clase (simulado y teorico)');
 
 %% 5. THROUGHPUT POR CLASE
 
@@ -149,8 +151,8 @@ if ~isempty(sim)
 
     hold(ax, 'on');
 
-    % Ventana con las primeras 400 llegadas
-    tFin = sim(1).llegada(min(400, numel(sim(1).llegada)));
+    % Ventana con las primeras 100 llegadas
+    tFin = sim(1).llegada(min(100, numel(sim(1).llegada)));
 
     for i = 1:numel(sim)
 
@@ -205,6 +207,16 @@ end
 %% ========================================================================
 %  FUNCIONES LOCALES
 %  ========================================================================
+
+function temaClaro(fig)
+% Fuerza el tema claro (MATLAB R2025a o posterior sigue el tema del
+% sistema operativo; con tema oscuro las figuras exportadas no se leen).
+
+if isprop(fig, 'Theme')
+    fig.Theme = 'light';
+end
+
+end
 
 function limpiarEje(ax)
 % Deja el eje vacio y con las escalas por defecto (vale para axes y

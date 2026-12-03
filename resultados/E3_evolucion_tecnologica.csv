@@ -1,0 +1,4 @@
+Tecnologia,DemandaMaxima_sol_s,Capacidades_Mbps,CargaConDemandaRef,TiempoMedioConDemandaRef_s
+3G,0.046875,[10 5 2],0.8,103.482781059822
+4G,0.46875,[100 50 20],0.08,2.27578945931164
+5G,2.34375,[500 250 100],0.016,0.426552117309083

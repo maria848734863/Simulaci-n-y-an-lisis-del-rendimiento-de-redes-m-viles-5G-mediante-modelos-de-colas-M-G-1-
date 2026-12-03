@@ -76,6 +76,7 @@ for a = 1:numel(algoritmos)
 end
 
 fig = figure('Name','E1 - Validacion frente a la carga','Color','w');
+temaClaro(fig);
 ax = axes(fig);
 hold(ax, 'on');
 
@@ -91,7 +92,8 @@ for a = 1:numel(algoritmos)
 end
 
 hold(ax, 'off');
-set(ax, 'YScale', 'log');
+set(ax, 'YScale', 'log', 'YTick', [0.2 0.3 0.5 1 2 3 5 10 20], ...
+    'YTickLabel', {'0.2','0.3','0.5','1','2','3','5','10','20'});
 grid(ax, 'on');
 xlabel(ax, 'Carga \rho');
 ylabel(ax, 'Tiempo medio de descarga E[T] (s)');
@@ -132,6 +134,7 @@ end
 
 fig = figure('Name','E2 - Distancia y congestion','Color','w', ...
     'Position', [100 100 1100 420]);
+temaClaro(fig);
 
 ax = subplot(1,2,1, 'Parent', fig);
 hold(ax, 'on');
@@ -196,6 +199,7 @@ tecnologias = {'3G','4G','5G'};
 
 fig = figure('Name','E3 - Evolucion 3G a 5G','Color','w', ...
     'Position', [100 100 1100 420]);
+temaClaro(fig);
 
 % (a) Tiempo medio con PS frente a la demanda (solicitudes/s)
 ax = subplot(1,2,1, 'Parent', fig);
@@ -326,6 +330,7 @@ end
 
 fig = figure('Name','E4 - Pesos DPS','Color','w', ...
     'Position', [100 100 1100 420]);
+temaClaro(fig);
 
 ax = subplot(1,2,1, 'Parent', fig);
 hold(ax, 'on');
@@ -406,6 +411,7 @@ for d = 1:numel(distribuciones)
 end
 
 fig = figure('Name','E5 - Distribucion del tamano','Color','w');
+temaClaro(fig);
 ax = axes(fig);
 
 b = bar(ax, simE5);
@@ -427,7 +433,7 @@ hold(ax, 'off');
 set(ax, 'XTick', 1:numel(distribuciones), 'XTickLabel', etiquetas);
 grid(ax, 'on');
 ylabel(ax, 'Tiempo medio de descarga E[T] (s)');
-title(ax, 'E5: misma media, distinta variabilidad (5G, \rho = 0.7; \diamond = teoria)');
+title(ax, 'E5: misma media, distinta variabilidad (5G, \rho = 0.7; rombos: teoria)');
 legend(ax, b, algE5, 'Location', 'northwest');
 
 guardar(fig, carpeta, 'E5_distribucion_tamano');
@@ -461,6 +467,16 @@ tr = trafico(cfg, usr);
 
 sim = modeloMG1(cfg, usr, tr, @planificador);
 met = metricas(cfg, usr, tr, sim);
+
+end
+
+function temaClaro(fig)
+% Fuerza el tema claro (MATLAB R2025a o posterior sigue el tema del
+% sistema operativo; con tema oscuro las figuras exportadas no se leen).
+
+if isprop(fig, 'Theme')
+    fig.Theme = 'light';
+end
 
 end
 
