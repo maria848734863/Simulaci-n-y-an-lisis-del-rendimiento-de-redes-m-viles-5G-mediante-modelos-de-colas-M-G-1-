@@ -1,4 +1,4 @@
-
+//PARA generarlo :  cfg = configuracion()
 function cfg = configuracion()
 
 %% 1. TECNOLOGIA DE RED MOVIL
