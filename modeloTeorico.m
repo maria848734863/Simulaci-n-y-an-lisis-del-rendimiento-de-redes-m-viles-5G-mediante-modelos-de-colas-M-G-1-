@@ -132,7 +132,8 @@ sMin = 1e-5 * min(cfg.servicioMedio);
 if strcmpi(cfg.distribucion, 'uniforme')
     sMax = 8*cfg.tamanoMax / min(C);
 else
-    sMax = 30 * 8*max(componentesTamano(cfg).media) / min(C);
+    comp = componentesTamano(cfg);
+    sMax = 30 * 8*max(comp.media) / min(C);
 end
 
 x = logspace(log10(sMin), log10(sMax), 20000)';

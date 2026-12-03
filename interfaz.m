@@ -318,7 +318,7 @@ title(ejeBarrido, 'Pulse "Barrido de carga"');
         efRho.Value = min(max(cfg.rho, 0.01), 0.99);
         slRho.Value = min(max(cfg.rho, 0.05), 0.95);
 
-        txtResumen.Value = {
+        lineas = {
             sprintf('Tecnologia:   %s', cfg.tecnologia)
             sprintf('Capacidades:  %s Mbps', mat2str(cfg.capacidad))
             sprintf('Carga rho:    %.3f', cfg.rho)
@@ -330,9 +330,11 @@ title(ejeBarrido, 'Pulse "Barrido de carga"');
             };
 
         for a = 1:numel(met)
-            txtResumen.Value{end+1} = sprintf('  %-5s %8.4f / %8.4f', ...
-                met(a).algoritmo, met(a).tiempoMedio, met(a).tiempoTeorico);
+            lineas{end+1, 1} = sprintf('  %-5s %8.4f / %8.4f', ...
+                met(a).algoritmo, met(a).tiempoMedio, met(a).tiempoTeorico); %#ok<AGROW>
         end
+
+        txtResumen.Value = lineas;
 
         pestanas.SelectedTab = tabGraficas;
 

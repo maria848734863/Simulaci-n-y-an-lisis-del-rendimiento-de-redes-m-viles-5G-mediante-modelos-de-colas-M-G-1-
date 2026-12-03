@@ -40,7 +40,10 @@ El trabajo toma como referencia el documento *M/G/1 queue, scheduling and applic
 | `modeloMG1.m` | Simulación del modelo de colas M/G/1 multiclase. |
 | `planificador.m` | Implementación de los algoritmos de planificación. |
 | `metricas.m` | Cálculo de los indicadores de rendimiento. |
-| `visualizacion.m` | Representación gráfica de los resultados. |
+| `visualizacion.m` | Representación gráfica de los resultados (simulado, teórico e IC 95 %). |
+| `modeloTeorico.m` | Resultados analíticos de FIFO, PS, SRPT y DPS para validar la simulación. |
+| `experimentos.m` | Barridos de carga, tecnología, pesos DPS y distribución del tamaño (figuras y CSV en `resultados/`). |
+| `interfaz.m` | Interfaz gráfica interactiva para cambiar parámetros y ver resultados. |
 
 ## Modelo de simulación
 
@@ -50,7 +53,17 @@ Se considera una célula circular con una única estación base y tres clases de
 - Clase 2: usuarios intermedios.
 - Clase 3: usuarios alejados.
 
-Las solicitudes de descarga llegan siguiendo un proceso de Poisson y presentan tamaños de archivo aleatorios.
+Las solicitudes de descarga llegan siguiendo un proceso de Poisson y presentan tamaños de archivo aleatorios. La estación base es un único servidor que reparte su tiempo de transmisión entre las descargas activas: una descarga de la clase *k* que recibe la fracción *f* de los recursos avanza a *f·C_k*. El tiempo de servicio de una solicitud es, por tanto, *S = 8X / C_k* (X en MB, C_k en Mbps) y la carga es *ρ = Σ λ_k E[S_k]*.
+
+El tamaño de los archivos puede seguir tres distribuciones con la misma media (10 MB por defecto):
+
+| Distribución | Parámetros | CV² |
+|---|---|---:|
+| `uniforme` | entre `tamanoMin` y `tamanoMax` | 0,08 |
+| `exponencial` | media `(tamanoMin+tamanoMax)/2` | 1 |
+| `hiperexponencial` | H2 de medias equilibradas, `cv2` | `cv2` |
+
+La carga puede fijarse con `rho` (se calcula λ) o con la demanda `lambdaFija` en solicitudes/s (se calcula ρ); esta segunda opción permite comparar las tecnologías ante la misma demanda.
 
 El simulador utiliza las siguientes capacidades de transmisión como hipótesis iniciales:
 
@@ -71,6 +84,28 @@ Estas capacidades son valores representativos hipotéticos utilizados con fines 
 | SRPT | Prioriza las solicitudes con menor tiempo de servicio restante. |
 | DPS | Distribuye los recursos en función de los pesos asignados a cada clase. |
 
+## Modelo teórico (validación)
+
+| Algoritmo | Tiempo medio de descarga de la clase *k* | Validez |
+|---|---|---|
+| FIFO | Pollaczek-Khinchin: E[T_k] = E[S_k] + Σ_j λ_j E[S_j²] / (2(1−ρ)) | Exacta |
+| PS | E[T_k] = E[S_k] / (1−ρ) (insensible a la distribución) | Exacta |
+| SRPT | Schrage-Miller, integrada numéricamente sobre la mezcla de clases | Exacta |
+| DPS | Sistema lineal de Fayolle, Mitrani e Iasnogorodski | Exacta con tamaños exponenciales (o pesos iguales); aproximación en otro caso |
+
+El throughput de flujo teórico de la clase *k* es 8E[X]/E[T_k] (con PS, *C_k(1−ρ)*) y el número medio de usuarios E[N] = λE[T] (ley de Little).
+
+Valores teóricos de referencia con la configuración por defecto (5G, ρ = 0,7, tamaño uniforme, pesos DPS [3 2 1]), en segundos:
+
+| Algoritmo | Cercana | Intermedia | Alejada |
+|---|---:|---:|---:|
+| FIFO | 0,918 | 1,078 | 1,558 |
+| PS | 0,533 | 1,067 | 2,667 |
+| SRPT | 0,185 | 0,433 | 1,837 |
+| DPS (aprox.) | 0,323 | 0,796 | 2,817 |
+
+En la simulación se descarta el 10 % inicial de solicitudes (transitorio) y los intervalos de confianza del 95 % se calculan por medias por lotes (20 lotes).
+
 ## Métricas de rendimiento
 
 El simulador permite obtener los siguientes indicadores:
@@ -82,17 +117,32 @@ El simulador permite obtener los siguientes indicadores:
 - Utilización de los recursos.
 - Carga de tráfico generada.
 - Número medio de usuarios presentes en el sistema.
-- Error relativo respecto al modelo teórico PS.
+- Intervalo de confianza del 95 % del tiempo medio (global y por clase).
+- Retardo normalizado (E[T]/E[S]) por clase.
+- Índice de equidad de Jain sobre el throughput de las clases.
+- Error relativo respecto al modelo teórico de cada algoritmo (FIFO, PS, SRPT y DPS).
 
 ## Instrucciones de ejecución
 
-1. Descargar los archivos del repositorio.
-2. Abrir MATLAB.
-3. Seleccionar la carpeta que contiene todos los archivos `.m`.
-4. Abrir y ejecutar el archivo `main.m`.
-5. Consultar las tablas y gráficas generadas.
+Requisitos: MATLAB R2020a o posterior. No se necesita ninguna toolbox.
 
-Los parámetros de simulación pueden modificarse desde el archivo `configuracion.m`, incluyendo la tecnología móvil, la carga de tráfico, el número de solicitudes y los pesos del algoritmo DPS.
+1. Descargar los archivos del repositorio y seleccionar su carpeta en MATLAB.
+2. Ejecutar `main` para una simulación con los cuatro algoritmos: tablas de resultados, validación teórica y figura de resultados.
+3. Ejecutar `experimentos` para los barridos del informe (tarda unos minutos; las figuras PNG y las tablas CSV se guardan en `resultados/`):
+   - E1: tiempo medio frente a la carga, simulación frente a teoría.
+   - E2: influencia de la distancia y la congestión en el throughput de cada clase.
+   - E3: evolución 3G → 4G → 5G ante la misma demanda y demanda máxima admisible.
+   - E4: efecto del peso de los usuarios alejados en DPS y en la equidad.
+   - E5: sensibilidad a la distribución del tamaño (PS es insensible, FIFO no).
+4. Ejecutar `interfaz` para abrir la interfaz gráfica.
+
+Los parámetros por defecto están en `configuracion.m` y se pueden cambiar sin editar el archivo:
+
+```matlab
+cfg = configuracion('tecnologia','4G','rho',0.9);
+cfg = configuracion('distribucion','hiperexponencial','cv2',10);
+cfg = configuracion('lambdaFija',2,'pesosDPS',[1 1 4]);
+```
 
 ## Estado del proyecto
 
@@ -106,8 +156,9 @@ Proyecto en desarrollo.
 - [x] Programación de las métricas de rendimiento.
 - [x] Programación de la visualización gráfica.
 - [x] Programación del módulo principal.
-- [ ] Validación completa de los resultados.
-- [ ] Interfaz gráfica interactiva.
+- [x] Validación teórica de FIFO, PS, SRPT y DPS con intervalos de confianza.
+- [x] Experimentos de carga, tecnología, distancia, pesos DPS y distribución del tamaño.
+- [x] Interfaz gráfica interactiva.
 - [ ] Informe final.
 
 ## Autores
@@ -123,4 +174,6 @@ Proyecto en desarrollo.
 
 ## Referencias bibliográficas
 
-Lassila, P. *M/G/1 queue, scheduling and applications*. Department of Communications and Networking, Aalto University.
+- Lassila, P. *M/G/1 queue, scheduling and applications*. Department of Communications and Networking, Aalto University.
+- Schrage, L. E. y Miller, L. W. (1966). The queue M/G/1 with the shortest remaining processing time discipline. *Operations Research*, 14(4), 670-684.
+- Fayolle, G., Mitrani, I. e Iasnogorodski, R. (1980). Sharing a processor among many job classes. *Journal of the ACM*, 27(3), 519-532.
