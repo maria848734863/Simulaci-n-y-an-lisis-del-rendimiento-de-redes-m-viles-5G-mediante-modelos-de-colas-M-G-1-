@@ -1,5 +1,12 @@
 
 function met = metricas(cfg, usr, tr, sim)
+%METRICAS Indicadores de rendimiento de una simulacion.
+%
+%   Los tiempos medios se calculan descartando el periodo transitorio
+%   inicial (cfg.fraccionTransitorio) y se acompanan de un intervalo de
+%   confianza del 95 % obtenido por el metodo de medias por lotes
+%   (cfg.numLotes lotes). Ademas se calcula el resultado teorico del
+%   algoritmo simulado (modeloTeorico.m) y el error relativo.
 
 %% 1. INFORMACION GENERAL
 
@@ -8,21 +15,34 @@ met.algoritmo = sim.algoritmo;
 
 met.numSolicitudes = numel(sim.tiempoDescarga);
 
+% Solicitudes validas: se descarta el transitorio inicial
+N = met.numSolicitudes;
+inicio = floor(cfg.fraccionTransitorio * N) + 1;
+
+validas = false(N,1);
+validas(inicio:end) = true;
+
+T = sim.tiempoDescarga;
+
 %% 2. TIEMPOS DE DESCARGA
 
-met.tiempoMedio = mean(sim.tiempoDescarga);
+met.tiempoMedio = mean(T(validas));
 
-met.tiempoMaximo = max(sim.tiempoDescarga);
+met.icTiempoMedio = mediasPorLotes(T(validas), cfg.numLotes);
 
-met.tiempoMinimo = min(sim.tiempoDescarga);
+met.tiempoMaximo = max(T(validas));
+
+met.tiempoMinimo = min(T(validas));
 
 %% 3. RENDIMIENTO GLOBAL DE LA RED
 
+% Bits transmitidos por unidad de tiempo
 met.throughputGlobal = ...
     sum(tr.tamanoMbit)/sim.tiempoTotal;
 
 %% 4. UTILIZACION DE LA RED
 
+% Fraccion de tiempo en que la estacion base transmite
 met.utilizacion = ...
     sum(tr.servicio)/sim.tiempoTotal;
 
@@ -33,8 +53,9 @@ met.cargaReal = ...
 
 %% 6. NUMERO MEDIO DE USUARIOS ACTIVOS
 
+% Ley de Little: E[N] = (1/T) * suma de los tiempos de permanencia
 met.usuariosMedios = ...
-    sum(sim.tiempoDescarga)/sim.tiempoTotal;
+    sum(T)/sim.tiempoTotal;
 
 %% 7. METRICAS POR CLASE
 
@@ -42,7 +63,9 @@ K = cfg.numClases;
 
 met.numUsuariosClase = zeros(K,1);
 met.tiempoMedioClase = nan(K,1);
+met.icTiempoClase = nan(K,1);
 met.throughputClase = nan(K,1);
+met.retardoNormalizadoClase = nan(K,1);
 
 for k = 1:K
 
@@ -50,28 +73,113 @@ for k = 1:K
 
     met.numUsuariosClase(k) = sum(indices);
 
-    if any(indices)
+    indicesValidos = indices & validas;
+
+    if any(indicesValidos)
 
         met.tiempoMedioClase(k) = ...
-            mean(sim.tiempoDescarga(indices));
+            mean(T(indicesValidos));
 
+        met.icTiempoClase(k) = ...
+            mediasPorLotes(T(indicesValidos), cfg.numLotes);
+
+        % Throughput de flujo: E[tamano] / E[tiempo de descarga]
         met.throughputClase(k) = ...
-            mean(tr.tamanoMbit(indices)) / ...
+            mean(tr.tamanoMbit(indicesValidos)) / ...
             met.tiempoMedioClase(k);
+
+        % Retardo normalizado (slowdown): E[T] / E[S]
+        met.retardoNormalizadoClase(k) = ...
+            met.tiempoMedioClase(k) / ...
+            mean(tr.servicio(indicesValidos));
 
     end
 
 end
 
-%% 8. TABLA DE RESULTADOS POR CLASE
+%% 8. EQUIDAD ENTRE CLASES
+
+% Indice de Jain sobre el throughput de cada clase (1 = equitativo)
+x = met.throughputClase(~isnan(met.throughputClase));
+
+met.indiceJain = sum(x)^2/(numel(x)*sum(x.^2));
+
+%% 9. COMPARACION CON EL MODELO TEORICO
+
+teo = modeloTeorico(cfg, sim.algoritmo);
+
+met.teoricoExacto = teo.exacto;
+met.tiempoTeorico = teo.tiempoMedio;
+met.tiempoTeoricoClase = teo.tiempoMedioClase;
+met.throughputTeoricoClase = teo.throughputClase;
+met.usuariosTeoricos = teo.usuariosMedios;
+
+met.errorTiempoClase = 100*abs(met.tiempoMedioClase - ...
+    teo.tiempoMedioClase)./teo.tiempoMedioClase;
+
+met.errorTiempo = 100*abs(met.tiempoMedio - teo.tiempoMedio) / ...
+    teo.tiempoMedio;
+
+% El valor teorico esta dentro del intervalo de confianza
+met.dentroICClase = abs(met.tiempoMedioClase - ...
+    teo.tiempoMedioClase) <= met.icTiempoClase;
+
+%% 10. TABLA DE RESULTADOS POR CLASE
 
 met.tablaClases = table( ...
     cfg.clases(:), ...
     met.numUsuariosClase, ...
     met.tiempoMedioClase, ...
+    met.icTiempoClase, ...
+    met.tiempoTeoricoClase, ...
+    met.errorTiempoClase, ...
     met.throughputClase, ...
+    met.retardoNormalizadoClase, ...
     'VariableNames', ...
-    {'Clase','Solicitudes','TiempoMedio_s', ...
-    'Throughput_Mbps'});
+    {'Clase','Solicitudes','TiempoMedio_s','IC95_s', ...
+    'TiempoTeorico_s','Error_pct','Throughput_Mbps', ...
+    'RetardoNormalizado'});
+
+end
+
+%% ========================================================================
+%  FUNCIONES LOCALES
+%  ========================================================================
+
+function semiancho = mediasPorLotes(muestras, numLotes)
+% Semiancho del intervalo de confianza del 95 % de la media mediante el
+% metodo de medias por lotes (lotes consecutivos en orden de llegada).
+
+n = numel(muestras);
+numLotes = min(numLotes, floor(n/2));
+
+if numLotes < 2
+    semiancho = nan;
+    return;
+end
+
+tamLote = floor(n/numLotes);
+
+lotes = reshape(muestras(1:tamLote*numLotes), tamLote, numLotes);
+
+mediasLote = mean(lotes, 1);
+
+semiancho = tStudent975(numLotes - 1) * ...
+    std(mediasLote)/sqrt(numLotes);
+
+end
+
+function t = tStudent975(gl)
+% Cuantil 0.975 de la t de Student (sin Statistics Toolbox).
+
+tabla = [12.706 4.303 3.182 2.776 2.571 2.447 2.365 2.306 2.262 ...
+    2.228 2.201 2.179 2.160 2.145 2.131 2.120 2.110 2.101 2.093 ...
+    2.086 2.080 2.074 2.069 2.064 2.060 2.056 2.052 2.048 2.045 2.042];
+
+if gl <= numel(tabla)
+    t = tabla(gl);
+else
+    t = 1.96;
+end
 
 end
