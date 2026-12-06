@@ -1,0 +1,392 @@
+% =========================================================================
+%  Informe final en formato IEEE (IEEEtran, conferencia, dos columnas)
+%
+%  Simulacion y analisis del rendimiento de redes moviles 5G mediante
+%  modelos de colas M/G/1 multiclase. La version extensa esta en
+%  informe.tex.
+%
+%  Compilar con pdflatex (dos pasadas) o en Overleaf. IEEEtran.cls viene
+%  con TeX Live, MiKTeX y Overleaf. Las figuras se leen de ../resultados/
+%  (o de resultados/ si se sube todo junto en Overleaf).
+%
+%  Los valores marcados con \revisar{...} salen en rojo: proceden de
+%  simulaciones y deben comprobarse tras ejecutar experimentos.m.
+%  Version final: \newcommand{\revisar}[1]{#1}
+% =========================================================================
+
+\documentclass[conference,a4paper]{IEEEtran}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-tabla,es-noshorthands]{babel}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{cite}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{../resultados/}{resultados/}}
+
+\newcommand{\revisar}[1]{\textcolor{red}{#1}}
+\newcommand{\E}{\mathbb{E}}
+
+\renewcommand{\IEEEkeywordsname}{Palabras clave}
+
+\begin{document}
+
+\title{Simulación y análisis del rendimiento de redes móviles 5G mediante
+modelos de colas M/G/1 multiclase: evolución desde el 3G}
+
+\author{
+\IEEEauthorblockN{Jon Santurtun, Josep Bertran y María Davila}
+\IEEEauthorblockA{Rendimiento en Redes de Nueva Generación (RRNG)\\
+Curso 2026--2027}
+}
+
+\maketitle
+
+% -------------------------------------------------------------------------
+\begin{abstract}
+Se presenta un simulador de eventos discretos, desarrollado en MATLAB, de
+una estación base móvil modelada como una cola M/G/1 multiclase. Los
+usuarios se agrupan en tres clases según su distancia a la antena, cada
+una con una velocidad distinta, y la estación base reparte su capacidad
+según cuatro políticas: FIFO, \emph{Processor Sharing} (PS), SRPT y
+\emph{Discriminatory Processor Sharing} (DPS). La simulación se valida con
+los modelos analíticos de cada política con intervalos de confianza del
+95\,\%. Se analiza la influencia de la carga, la distancia, los pesos de
+DPS y la variabilidad del tamaño de los archivos, y se comparan las redes
+3G, 4G y 5G ante una misma demanda. Con carga 0,7, SRPT reduce el tiempo
+medio de descarga un 42\,\% respecto a PS; DPS permite ajustar la equidad
+entre clases, y el 5G admite 50 veces más demanda que el 3G.
+\end{abstract}
+
+\begin{IEEEkeywords}
+5G, teoría de colas, M/G/1, planificación, Processor Sharing, SRPT, DPS,
+simulación de eventos discretos.
+\end{IEEEkeywords}
+
+% -------------------------------------------------------------------------
+\section{Introducción}
+% -------------------------------------------------------------------------
+
+La velocidad que percibe un usuario móvil depende de la tecnología, pero
+también de cuántos usuarios comparten la estación base, de su distancia a
+la antena y de cómo la estación base reparte sus recursos. Del 3G (HSPA,
+canal compartido de bajada) al 4G (LTE, OFDMA) y al 5G (NR, numerología
+flexible, MIMO masivo y anchos de banda mucho mayores~\cite{ts38300,dahlman}),
+la capacidad de la celda ha crecido en varios órdenes de magnitud, pero
+sigue siendo un recurso compartido cuyo reparto decide un planificador.
+
+Una estación base que atiende descargas de tamaño aleatorio que llegan
+según un proceso de Poisson es una cola M/G/1; si los usuarios tienen
+velocidades distintas según su posición, la cola es \emph{multiclase}.
+Siguiendo a Lassila~\cite{lassila}, este trabajo implementa un simulador
+de este sistema con cuatro políticas de planificación, lo valida con sus
+resultados analíticos y lo usa para estudiar la congestión, la distancia,
+la equidad y la evolución 3G--5G.
+
+% -------------------------------------------------------------------------
+\section{Modelo del sistema}
+% -------------------------------------------------------------------------
+
+\subsection{Celda, clases y capacidades}
+
+Se considera una celda circular de radio normalizado 1 dividida en tres
+coronas de igual área: cercana ($r<1/\sqrt3$), intermedia
+($r<\sqrt{2/3}$) y alejada ($r\le1$). Cada solicitud pertenece a cada
+clase con probabilidad $p_k = 1/3$, y la clase $k$ dispone de una
+velocidad máxima $C_k$ (tabla~\ref{tab:capacidades}). Estos valores son
+hipotéticos y se eligen con fines didácticos.
+
+\begin{table}[!t]
+    \centering
+    \caption{Capacidad por clase (Mbps)}
+    \label{tab:capacidades}
+    \begin{tabular}{lrrr}
+        \toprule
+        Tecnología & Cercana & Intermedia & Alejada \\
+        \midrule
+        3G & 10  & 5   & 2   \\
+        4G & 100 & 50  & 20  \\
+        5G & 500 & 250 & 100 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\subsection{Tráfico y carga}
+
+Las solicitudes llegan según un proceso de Poisson de tasa $\lambda$
+($\lambda_k = p_k\lambda$). El tamaño $X$ tiene media 10~MB y es uniforme
+$U(5,15)$ ($CV^2=0{,}08$), exponencial ($CV^2=1$) o hiperexponencial H2
+de medias equilibradas ($CV^2 = 4$ o 10). El tiempo de servicio es el que
+tardaría la descarga con toda la estación base,
+\begin{equation}
+    S = 8X/C_k, \qquad \E[S_k] = 8\E[X]/C_k,
+\end{equation}
+y la carga es $\rho = \sum_k \lambda_k \E[S_k]$. Una descarga que recibe
+la fracción $f$ de los recursos avanza a $f\,C_k$. Con la configuración
+por defecto (5G, $\rho = 0{,}7$, uniforme) $\E[S_k] = 0{,}16$, $0{,}32$ y
+$0{,}80$~s y $\lambda = 1{,}64$ solicitudes/s. El tiempo de servicio
+global, al mezclar clases muy distintas, tiene $CV^2 = 0{,}52$.
+
+% -------------------------------------------------------------------------
+\section{Políticas de planificación y resultados analíticos}
+% -------------------------------------------------------------------------
+
+Las cuatro políticas son conservativas, de modo que la utilización es
+$\rho$ en todos los casos; cambia el tiempo de respuesta $T$.
+
+\textbf{FIFO} atiende por orden de llegada. Por la fórmula de
+Pollaczek-Khinchin~\cite{kleinrock}:
+\begin{equation}
+    \E[T_k] = \E[S_k] + \frac{\sum_j \lambda_j \E[S_j^2]}{2(1-\rho)}.
+    \label{eq:pk}
+\end{equation}
+
+\textbf{PS} reparte el servidor por igual entre los $n$ trabajos
+presentes. El resultado es insensible a la distribución~\cite{kleinrock,harchol}:
+\begin{equation}
+    \E[T_k] = \E[S_k]/(1-\rho).
+    \label{eq:ps}
+\end{equation}
+
+\textbf{SRPT} atiende al trabajo con menor servicio restante, con
+expulsión, y minimiza el tiempo medio~\cite{harchol}. Para un trabajo de
+tamaño $x$~\cite{schrage}:
+\begin{equation}
+    \E[T(x)] = \frac{\lambda m_2(x) + \lambda x^2 (1-F(x))}{2(1-\rho(x))^2}
+             + \int_0^x \frac{dt}{1-\rho(t)},
+\end{equation}
+con $\rho(x) = \lambda\int_0^x t\,dF(t)$ y $m_2(x) = \int_0^x t^2\,dF(t)$;
+$\E[T_k]$ se obtiene integrando sobre $F_k$ numéricamente.
+
+\textbf{DPS} da a cada trabajo de la clase $k$ la fracción
+$g_k/\sum_j g_j n_j$. Con servicio exponencial ($\mu_k = 1/\E[S_k]$) los
+tiempos medios resuelven el sistema lineal~\cite{fayolle}
+\begin{equation}
+    \E[T_k]\Bigl(1-\sum_j \tfrac{\lambda_j g_j}{\mu_j g_j+\mu_k g_k}\Bigr)
+    - \sum_j \tfrac{\lambda_j g_j \E[T_j]}{\mu_j g_j+\mu_k g_k} = \tfrac{1}{\mu_k},
+    \label{eq:dps}
+\end{equation}
+que con otras distribuciones es una aproximación (exacta con pesos
+iguales, cuando DPS coincide con PS).
+
+En todos los casos $\E[N] = \lambda\E[T]$ (ley de Little~\cite{little}).
+
+% -------------------------------------------------------------------------
+\section{Simulador}
+% -------------------------------------------------------------------------
+
+El simulador (MATLAB, sin \emph{toolboxes}) consta de módulos de
+configuración, escenario, usuarios, tráfico, simulación
+(\texttt{modeloMG1}), planificador, métricas, modelo teórico,
+visualización, experimentos e interfaz gráfica. En cada iteración el
+planificador devuelve la fracción $f_i$ de cada descarga activa; el reloj
+avanza hasta la siguiente llegada o la siguiente finalización
+($\min_i r_i/f_i$), se descuenta $f_i\Delta t$ del servicio restante $r_i$
+y se procesa el evento. Como las fracciones solo cambian en los eventos,
+el método es exacto. Todas las políticas usan las mismas llegadas y
+tamaños (números aleatorios comunes).
+
+Las métricas son el tiempo medio de descarga global y por clase, el
+throughput de flujo $\theta_k = 8\E[X]/\E[T_k]$, la utilización, $\E[N]$,
+el retardo normalizado $\E[T_k]/\E[S_k]$ y el índice de Jain~\cite{jain}
+$J = (\sum_k\theta_k)^2/(K\sum_k\theta_k^2)$.
+
+\textbf{Metodología estadística.} Se descarta el 10\,\% inicial de las
+solicitudes. Cada punto de los experimentos es la media de 5 réplicas
+independientes de 10\,000 solicitudes, con IC del 95\,\% entre réplicas
+basado en la $t$ de Student~\cite{law}. Como el tiempo de relajación crece
+como $1/(1-\rho)^2$, se simulan 2 y 3 veces más solicitudes con
+$\rho = 0{,}8$ y $0{,}9$, y 5 veces más en el experimento de
+distribuciones (E5). Con una sola ejecución de 10\,000 solicitudes, FIFO
+con H2 y $CV^2 = 10$ quedaba un 29\,\% por debajo del valor teórico.
+
+% -------------------------------------------------------------------------
+\section{Resultados}
+% -------------------------------------------------------------------------
+
+Salvo indicación, se usa 5G, $\rho = 0{,}7$, tamaño uniforme y pesos DPS
+$[3\;2\;1]$. La tabla~\ref{tab:referencia} da los valores teóricos.
+
+\begin{table}[!t]
+    \centering
+    \caption{Tiempo medio teórico (s), 5G, $\rho = 0{,}7$, uniforme}
+    \label{tab:referencia}
+    \begin{tabular}{lrrrr}
+        \toprule
+        Política & Cerc. & Interm. & Alej. & Global \\
+        \midrule
+        FIFO         & 0,918 & 1,078 & 1,558 & 1,185 \\
+        PS           & 0,533 & 1,067 & 2,667 & 1,422 \\
+        SRPT         & 0,185 & 0,433 & 1,837 & 0,818 \\
+        DPS (aprox.) & 0,323 & 0,796 & 2,817 & 1,312 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+SRPT obtiene el menor tiempo global, un 42\,\% menos que PS. FIFO es
+mejor que PS porque el servicio global tiene $CV^2 < 1$
+(comparando~\eqref{eq:pk} y~\eqref{eq:ps}) y es la política más favorable
+para los usuarios alejados, ya que todas las clases sufren la misma
+espera. Con PS, el usuario alejado tarda 5 veces más que el cercano; DPS
+con pesos $[3\;2\;1]$ acentúa esta diferencia.
+
+\subsection{E1: validación frente a la carga}
+
+La Fig.~\ref{fig:e1} compara simulación y teoría para $\rho$ de 0,1 a 0,9.
+\revisar{La simulación coincide con la teoría dentro de los IC en todo el
+rango.} El orden SRPT $<$ FIFO $<$ DPS $<$ PS se mantiene y la ventaja de
+SRPT crece con la carga; con PS el tiempo medio pasa de 0,47~s
+($\rho=0{,}1$) a 4,27~s ($\rho=0{,}9$).
+
+\begin{figure}[!t]
+    \centering
+    \includegraphics[width=\columnwidth]{E1_validacion_carga}
+    \caption{E1: tiempo medio frente a la carga. Líneas: teoría; puntos:
+             simulación con IC del 95\,\%.}
+    \label{fig:e1}
+\end{figure}
+
+\subsection{E2: distancia y congestión}
+
+Con PS el throughput de la clase $k$ es $\theta_k = C_k(1-\rho)$: la
+distancia fija $C_k$ y la congestión, el factor $(1-\rho)$
+(Fig.~\ref{fig:e2}). Ambos efectos se multiplican: un usuario alejado con
+$\rho = 0{,}1$ (90~Mbps) va más rápido que uno cercano con $\rho = 0{,}9$
+(50~Mbps).
+
+\begin{figure*}[!t]
+    \centering
+    \includegraphics[width=0.85\textwidth]{E2_distancia_congestion}
+    \caption{E2: throughput de flujo (izquierda) y tiempo de descarga
+             (derecha) de cada clase frente a la carga con PS.}
+    \label{fig:e2}
+\end{figure*}
+
+\subsection{E3: evolución 3G, 4G y 5G}
+
+La demanda máxima admisible es 0,047, 0,469 y 2,344 solicitudes/s en 3G,
+4G y 5G. Con la demanda que carga la red 3G al 80\,\% (0,0375 sol/s), el
+tiempo medio teórico con PS es 106,7~s en 3G, 2,32~s en 4G ($\rho=0{,}08$)
+y 0,434~s en 5G ($\rho=0{,}016$), Fig.~\ref{fig:e3}. De 3G a 4G el tiempo
+se reduce 46 veces, mucho más que la capacidad (10 veces), porque la red
+sale de la congestión; de 4G a 5G la mejora (5 veces) es casi la de la
+capacidad.
+
+\begin{figure*}[!t]
+    \centering
+    \includegraphics[width=0.85\textwidth]{E3_evolucion_tecnologica}
+    \caption{E3: tiempo medio frente a la demanda (izquierda) y por clase
+             con la misma demanda (derecha), PS.}
+    \label{fig:e3}
+\end{figure*}
+
+\subsection{E4: pesos de DPS y equidad}
+
+Con tamaños exponenciales (\eqref{eq:dps} exacta) y pesos $[1\;1\;w]$
+(Fig.~\ref{fig:e4}), al aumentar $w$ el tiempo de los usuarios alejados
+baja \revisar{de unos 2,5 a 1,6~s} y el de los cercanos sube
+\revisar{de unos 0,5 a 1,7~s}. El índice de Jain pasa de 0,747 (PS, $w=1$)
+a \revisar{0,96} y se satura a partir de $w \approx 8$. DPS permite así
+elegir el compromiso entre eficiencia y equidad.
+
+\begin{figure*}[!t]
+    \centering
+    \includegraphics[width=0.85\textwidth]{E4_pesos_DPS}
+    \caption{E4: tiempo por clase (izquierda) e índice de Jain (derecha)
+             frente al peso de la clase alejada en DPS.}
+    \label{fig:e4}
+\end{figure*}
+
+\subsection{E5: variabilidad del tamaño}
+
+Con la misma media y $CV^2$ creciente (Fig.~\ref{fig:e5}), PS es
+insensible (1,422~s), FIFO crece con $1+CV^2$ (1,19, 1,83, 3,93 y
+8,13~s) y SRPT mejora ligeramente (0,818 a 0,756~s), porque con tamaños
+más desiguales es más útil atender primero a los cortos.
+\revisar{Con 5 réplicas de 50\,000 solicitudes, la simulación queda dentro
+de los IC de la teoría.}
+
+\begin{figure}[!t]
+    \centering
+    \includegraphics[width=\columnwidth]{E5_distribucion_tamano}
+    \caption{E5: tiempo medio con distintas distribuciones del tamaño.
+             Barras: simulación con IC del 95\,\%; rombos: teoría.}
+    \label{fig:e5}
+\end{figure}
+
+% -------------------------------------------------------------------------
+\section{Limitaciones}
+% -------------------------------------------------------------------------
+
+La distancia solo influye a través de tres clases y el canal no varía
+durante la descarga, por lo que no se modelan los planificadores
+oportunistas (\emph{proportional fair}). Se considera una sola celda sin
+interferencia ni movilidad, tráfico de Poisson y capacidades hipotéticas.
+La fórmula de DPS solo es exacta con tamaños exponenciales. Como trabajo
+futuro se propone una velocidad continua función de la relación señal a
+ruido y un planificador \emph{proportional fair}.
+
+% -------------------------------------------------------------------------
+\section{Conclusiones}
+% -------------------------------------------------------------------------
+
+El simulador reproduce los resultados analíticos de FIFO, PS, SRPT y DPS,
+lo que valida el modelo M/G/1 multiclase para este problema. La
+congestión y la distancia se combinan de forma multiplicativa, y la
+política de planificación importa tanto como la capacidad: SRPT reduce el
+tiempo medio un 42\,\% respecto a PS, FIFO favorece a los usuarios lejanos
+con tamaños poco variables pero se degrada mucho con tamaños variables, y
+DPS permite ajustar la equidad. El paso de 3G a 5G multiplica la demanda
+admisible por 50.
+
+% -------------------------------------------------------------------------
+\begin{thebibliography}{10}
+
+\bibitem{lassila}
+P.~Lassila, \emph{M/G/1 queue, scheduling and applications}. Dept. of
+Communications and Networking, Aalto University.
+
+\bibitem{ts38300}
+3GPP, ``NR; NR and NG-RAN overall description; Stage 2,'' TS 38.300.
+
+\bibitem{dahlman}
+E.~Dahlman, S.~Parkvall y J.~Sköld, \emph{5G NR: The Next Generation
+Wireless Access Technology}. Academic Press, 2018.
+
+\bibitem{kleinrock}
+L.~Kleinrock, \emph{Queueing Systems, Vol. II: Computer Applications}.
+New York: Wiley, 1976.
+
+\bibitem{harchol}
+M.~Harchol-Balter, \emph{Performance Modeling and Design of Computer
+Systems}. Cambridge University Press, 2013.
+
+\bibitem{schrage}
+L.~E.~Schrage y L.~W.~Miller, ``The queue M/G/1 with the shortest
+remaining processing time discipline,'' \emph{Oper. Res.}, vol.~14,
+no.~4, pp.~670--684, 1966.
+
+\bibitem{fayolle}
+G.~Fayolle, I.~Mitrani y R.~Iasnogorodski, ``Sharing a processor among
+many job classes,'' \emph{J. ACM}, vol.~27, no.~3, pp.~519--532, 1980.
+
+\bibitem{little}
+J.~D.~C.~Little, ``A proof for the queuing formula: $L=\lambda W$,''
+\emph{Oper. Res.}, vol.~9, no.~3, pp.~383--387, 1961.
+
+\bibitem{jain}
+R.~Jain, D.~M.~Chiu y W.~R.~Hawe, ``A quantitative measure of fairness and
+discrimination for resource allocation in shared computer systems,'' DEC,
+Tech. Rep. DEC-TR-301, 1984.
+
+\bibitem{law}
+A.~M.~Law, \emph{Simulation Modeling and Analysis}, 5.ª ed. McGraw-Hill,
+2015.
+
+\end{thebibliography}
+
+\end{document}

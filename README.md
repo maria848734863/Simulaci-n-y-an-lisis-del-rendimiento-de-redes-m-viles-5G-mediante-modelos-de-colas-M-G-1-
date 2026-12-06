@@ -44,6 +44,8 @@ El trabajo toma como referencia el documento *M/G/1 queue, scheduling and applic
 | `modeloTeorico.m` | Resultados analíticos de FIFO, PS, SRPT y DPS para validar la simulación. |
 | `experimentos.m` | Barridos de carga, tecnología, pesos DPS y distribución del tamaño (figuras y CSV en `resultados/`). |
 | `interfaz.m` | Interfaz gráfica interactiva para cambiar parámetros y ver resultados. |
+| `tStudent975.m` | Cuantil de la t de Student para los intervalos de confianza (sin toolboxes). |
+| `informe/` | Informe final en LaTeX: `informe.tex` (formato extenso) e `informe_ieee.tex` (formato IEEE). |
 
 ## Modelo de simulación
 
@@ -104,7 +106,7 @@ Valores teóricos de referencia con la configuración por defecto (5G, ρ = 0,7,
 | SRPT | 0,185 | 0,433 | 1,837 |
 | DPS (aprox.) | 0,323 | 0,796 | 2,817 |
 
-En la simulación se descarta el 10 % inicial de solicitudes (transitorio) y los intervalos de confianza del 95 % se calculan por medias por lotes (20 lotes).
+En la simulación se descarta el 10 % inicial de solicitudes (transitorio) en todas las métricas. En una ejecución individual (`main`, `interfaz`) los intervalos de confianza del 95 % se calculan por medias por lotes (20 lotes). En `experimentos` cada punto es la media de 5 réplicas independientes y el intervalo se calcula entre réplicas; con carga alta (ρ = 0,8 y 0,9) se simulan 2 y 3 veces más solicitudes, y en E5 cinco veces más, porque con tamaños muy variables la media converge despacio.
 
 ## Métricas de rendimiento
 
@@ -128,13 +130,14 @@ Requisitos: MATLAB R2020a o posterior. No se necesita ninguna toolbox.
 
 1. Descargar los archivos del repositorio y seleccionar su carpeta en MATLAB.
 2. Ejecutar `main` para una simulación con los cuatro algoritmos: tablas de resultados, validación teórica y figura de resultados.
-3. Ejecutar `experimentos` para los barridos del informe (tarda unos minutos; las figuras PNG y las tablas CSV se guardan en `resultados/`):
+3. Ejecutar `experimentos` para los barridos del informe (puede tardar 10-15 minutos; `experimentos(5000, 2)` es una versión rápida para pruebas). Las figuras PNG y las tablas CSV se guardan en `resultados/`, dentro de la carpeta del proyecto:
    - E1: tiempo medio frente a la carga, simulación frente a teoría.
    - E2: influencia de la distancia y la congestión en el throughput de cada clase.
    - E3: evolución 3G → 4G → 5G ante la misma demanda y demanda máxima admisible.
    - E4: efecto del peso de los usuarios alejados en DPS y en la equidad.
    - E5: sensibilidad a la distribución del tamaño (PS es insensible, FIFO no).
 4. Ejecutar `interfaz` para abrir la interfaz gráfica.
+5. Compilar el informe (`informe/informe.tex` o `informe/informe_ieee.tex`) con pdflatex o en Overleaf. Las figuras se leen de `resultados/`, por lo que se actualizan al volver a ejecutar `experimentos`. Los valores en rojo (`\revisar{...}`) proceden de simulaciones y deben comprobarse con los nuevos resultados.
 
 Los parámetros por defecto están en `configuracion.m` y se pueden cambiar sin editar el archivo:
 
@@ -159,6 +162,9 @@ Proyecto en desarrollo.
 - [x] Validación teórica de FIFO, PS, SRPT y DPS con intervalos de confianza.
 - [x] Experimentos de carga, tecnología, distancia, pesos DPS y distribución del tamaño.
 - [x] Interfaz gráfica interactiva.
+- [x] Réplicas independientes e intervalos de confianza en todos los experimentos.
+- [x] Borrador del informe final (formato extenso e IEEE).
+- [ ] Ejecutar de nuevo `experimentos` y revisar los valores en rojo del informe.
 - [ ] Informe final.
 
 ## Autores
