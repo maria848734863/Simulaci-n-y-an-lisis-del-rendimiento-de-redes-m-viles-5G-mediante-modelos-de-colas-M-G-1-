@@ -34,17 +34,27 @@ met.tiempoMaximo = max(T(validas));
 
 met.tiempoMinimo = min(T(validas));
 
+% Ventana de observacion: llegadas posteriores al transitorio. Todas las
+% metricas globales se calculan sobre las mismas solicitudes validas que
+% los tiempos medios.
+ventana = tr.llegada(end) - tr.llegada(inicio);
+
+% Tasa de llegada observada en la ventana
+lambdaObservada = (N - inicio)/ventana;
+
 %% 3. RENDIMIENTO GLOBAL DE LA RED
 
-% Bits transmitidos por unidad de tiempo
+% Bits transmitidos por unidad de tiempo (en regimen estacionario lo que
+% sale es igual a lo que entra)
 met.throughputGlobal = ...
-    sum(tr.tamanoMbit)/sim.tiempoTotal;
+    sum(tr.tamanoMbit(validas))/ventana;
 
 %% 4. UTILIZACION DE LA RED
 
-% Fraccion de tiempo en que la estacion base transmite
+% Fraccion de tiempo en que la estacion base transmite (la politica es
+% conservativa: el servidor solo descansa cuando no hay descargas)
 met.utilizacion = ...
-    sum(tr.servicio)/sim.tiempoTotal;
+    sum(tr.servicio(validas))/ventana;
 
 %% 5. CARGA DE TRAFICO GENERADA
 
@@ -53,9 +63,9 @@ met.cargaReal = ...
 
 %% 6. NUMERO MEDIO DE USUARIOS ACTIVOS
 
-% Ley de Little: E[N] = (1/T) * suma de los tiempos de permanencia
+% Ley de Little: E[N] = lambda * E[T]
 met.usuariosMedios = ...
-    sum(T)/sim.tiempoTotal;
+    lambdaObservada * met.tiempoMedio;
 
 %% 7. METRICAS POR CLASE
 
@@ -166,20 +176,5 @@ mediasLote = mean(lotes, 1);
 
 semiancho = tStudent975(numLotes - 1) * ...
     std(mediasLote)/sqrt(numLotes);
-
-end
-
-function t = tStudent975(gl)
-% Cuantil 0.975 de la t de Student (sin Statistics Toolbox).
-
-tabla = [12.706 4.303 3.182 2.776 2.571 2.447 2.365 2.306 2.262 ...
-    2.228 2.201 2.179 2.160 2.145 2.131 2.120 2.110 2.101 2.093 ...
-    2.086 2.080 2.074 2.069 2.064 2.060 2.056 2.052 2.048 2.045 2.042];
-
-if gl <= numel(tabla)
-    t = tabla(gl);
-else
-    t = 1.96;
-end
 
 end

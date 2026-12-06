@@ -1,11 +1,20 @@
-function resultados = experimentos(numSolicitudes)
+function resultados = experimentos(numSolicitudes, numReplicas)
 %EXPERIMENTOS Barridos de parametros para el informe.
 %
 %   experimentos() ejecuta los cinco experimentos del proyecto, muestra
 %   las figuras y las guarda (PNG) junto con las tablas (CSV) en la
-%   carpeta ./resultados.
+%   carpeta resultados/ del proyecto.
 %
 %   experimentos(N) usa N solicitudes por simulacion (por defecto 10000).
+%   experimentos(N, R) repite cada punto con R replicas independientes
+%   (por defecto 5). Con experimentos(5000, 2) se obtiene una version
+%   rapida para pruebas.
+%
+%   Cada punto simulado es la media de R replicas independientes (semillas
+%   consecutivas) y su intervalo de confianza del 95 % se calcula entre
+%   replicas con la t de Student. Como el tiempo de relajacion de la cola
+%   crece como 1/(1-rho)^2, con cargas altas se simulan mas solicitudes
+%   (ver factorCarga).
 %
 %   E1  Validacion: tiempo medio frente a la carga para FIFO, PS, SRPT
 %       y DPS (simulacion con IC 95 % frente a teoria).
@@ -16,13 +25,19 @@ function resultados = experimentos(numSolicitudes)
 %   E4  DPS: efecto del peso de los usuarios alejados en el tiempo de
 %       cada clase y en la equidad.
 %   E5  Sensibilidad a la distribucion del tamano: PS es insensible,
-%       FIFO no.
+%       FIFO no. Con tamanos muy variables la media converge despacio,
+%       por eso se simulan 5 veces mas solicitudes.
 
-if nargin < 1
+if nargin < 1 || isempty(numSolicitudes)
     numSolicitudes = 10000;
 end
 
-carpeta = fullfile(pwd, 'resultados');
+if nargin < 2 || isempty(numReplicas)
+    numReplicas = 5;
+end
+
+% Carpeta resultados/ junto a este archivo (no depende de pwd)
+carpeta = fullfile(fileparts(mfilename('fullpath')), 'resultados');
 
 if ~exist(carpeta, 'dir')
     mkdir(carpeta);
@@ -32,9 +47,10 @@ algoritmos = {'FIFO','PS','SRPT','DPS'};
 
 colores = lines(4);
 
-base = {'numSolicitudes', numSolicitudes};
-
 tInicio = tic;
+
+fprintf('\nExperimentos con %d solicitudes y %d replicas por punto.\n', ...
+    numSolicitudes, numReplicas);
 
 %% ======================================================================
 %  E1. VALIDACION: TIEMPO MEDIO FRENTE A LA CARGA
@@ -48,18 +64,20 @@ rhosTeo = 0.02:0.01:0.95;
 simE1 = nan(numel(rhos), numel(algoritmos));
 icE1 = nan(size(simE1));
 teoE1 = nan(numel(rhosTeo), numel(algoritmos));
+etiquetaTeo = cell(1, numel(algoritmos));
 
 for a = 1:numel(algoritmos)
 
     for i = 1:numel(rhos)
 
-        cfg = configuracion(base{:}, 'rho', rhos(i), ...
+        cfg = configuracion('rho', rhos(i), ...
+            'numSolicitudes', factorCarga(rhos(i))*numSolicitudes, ...
             'algoritmo', algoritmos{a});
 
-        met = ejecutar(cfg);
+        r = ejecutarReplicas(cfg, numReplicas);
 
-        simE1(i,a) = met.tiempoMedio;
-        icE1(i,a) = met.icTiempoMedio;
+        simE1(i,a) = r.tiempoMedio;
+        icE1(i,a) = r.icTiempoMedio;
 
     end
 
@@ -73,6 +91,13 @@ for a = 1:numel(algoritmos)
 
     end
 
+    % DPS con tamanos uniformes: la formula es una aproximacion
+    if teo.exacto
+        etiquetaTeo{a} = [algoritmos{a} ' (teoria)'];
+    else
+        etiquetaTeo{a} = [algoritmos{a} ' (teoria aprox.)'];
+    end
+
 end
 
 fig = figure('Name','E1 - Validacion frente a la carga','Color','w');
@@ -83,7 +108,7 @@ hold(ax, 'on');
 for a = 1:numel(algoritmos)
 
     plot(ax, rhosTeo, teoE1(:,a), '-', 'Color', colores(a,:), ...
-        'LineWidth', 1.5, 'DisplayName', [algoritmos{a} ' (teoria)']);
+        'LineWidth', 1.5, 'DisplayName', etiquetaTeo{a});
 
     errorbar(ax, rhos, simE1(:,a), icE1(:,a), 'o', ...
         'Color', colores(a,:), 'MarkerFaceColor', colores(a,:), ...
@@ -115,20 +140,25 @@ resultados.E1 = tabla;
 
 fprintf('E2: throughput por clase frente a la carga...\n');
 
-cfg = configuracion(base{:});
+cfg = configuracion();
 K = cfg.numClases;
+clases = cfg.clases;
 
 simE2 = nan(numel(rhos), K);
 tiempoE2 = nan(numel(rhos), K);
+icE2 = nan(numel(rhos), K);
 
 for i = 1:numel(rhos)
 
-    cfg = configuracion(base{:}, 'rho', rhos(i), 'algoritmo', 'PS');
+    cfg = configuracion('rho', rhos(i), ...
+        'numSolicitudes', factorCarga(rhos(i))*numSolicitudes, ...
+        'algoritmo', 'PS');
 
-    met = ejecutar(cfg);
+    r = ejecutarReplicas(cfg, numReplicas);
 
-    simE2(i,:) = met.throughputClase';
-    tiempoE2(i,:) = met.tiempoMedioClase';
+    simE2(i,:) = r.throughputClase';
+    tiempoE2(i,:) = r.tiempoMedioClase';
+    icE2(i,:) = r.icTiempoClase';
 
 end
 
@@ -143,11 +173,11 @@ for k = 1:K
 
     plot(ax, rhosTeo, cfg.capacidad(k)*(1 - rhosTeo), '-', ...
         'Color', colores(k,:), 'LineWidth', 1.5, ...
-        'DisplayName', sprintf('%s: C_k(1-\\rho)', cfg.clases{k}));
+        'DisplayName', sprintf('%s: C_k(1-\\rho)', clases{k}));
 
     plot(ax, rhos, simE2(:,k), 'o', 'Color', colores(k,:), ...
         'MarkerFaceColor', colores(k,:), ...
-        'DisplayName', sprintf('%s (simulacion)', cfg.clases{k}));
+        'DisplayName', sprintf('%s (simulacion)', clases{k}));
 
 end
 
@@ -165,11 +195,11 @@ for k = 1:K
 
     plot(ax, rhosTeo, cfg.servicioMedio(k)./(1 - rhosTeo), '-', ...
         'Color', colores(k,:), 'LineWidth', 1.5, ...
-        'DisplayName', sprintf('%s: E[S_k]/(1-\\rho)', cfg.clases{k}));
+        'DisplayName', sprintf('%s: E[S_k]/(1-\\rho)', clases{k}));
 
-    plot(ax, rhos, tiempoE2(:,k), 'o', 'Color', colores(k,:), ...
-        'MarkerFaceColor', colores(k,:), ...
-        'DisplayName', sprintf('%s (simulacion)', cfg.clases{k}));
+    errorbar(ax, rhos, tiempoE2(:,k), icE2(:,k), 'o', ...
+        'Color', colores(k,:), 'MarkerFaceColor', colores(k,:), ...
+        'DisplayName', sprintf('%s (simulacion)', clases{k}));
 
 end
 
@@ -182,8 +212,9 @@ legend(ax, 'Location', 'northwest');
 
 guardar(fig, carpeta, 'E2_distancia_congestion');
 
-tabla = array2table([rhos(:), simE2, tiempoE2], 'VariableNames', ...
-    [{'rho'}, strcat('Throughput_', cfg.clases), strcat('T_', cfg.clases)]);
+tabla = array2table([rhos(:), simE2, tiempoE2, icE2], 'VariableNames', ...
+    [{'rho'}, strcat('Throughput_', clases), strcat('T_', clases), ...
+    strcat('IC_', clases)]);
 
 writetable(tabla, fullfile(carpeta, 'E2_distancia_congestion.csv'));
 
@@ -231,17 +262,19 @@ for t = 1:numel(tecnologias)
     plot(ax, lambdas, curva, '-', 'Color', colores(t,:), ...
         'LineWidth', 1.5, 'DisplayName', [tecnologias{t} ' (teoria)']);
 
-    % Algunos puntos simulados
-    lambdasSim = [0.2 0.5 0.8]*cfg.lambdaMax;
+    % Algunos puntos simulados (cargas 0.2, 0.5 y 0.8)
+    cargasSim = [0.2 0.5 0.8];
+    lambdasSim = cargasSim*cfg.lambdaMax;
     puntos = nan(size(lambdasSim));
     ic = nan(size(lambdasSim));
 
     for i = 1:numel(lambdasSim)
-        c = configuracion(base{:}, 'tecnologia', tecnologias{t}, ...
-            'lambdaFija', lambdasSim(i), 'algoritmo', 'PS');
-        met = ejecutar(c);
-        puntos(i) = met.tiempoMedio;
-        ic(i) = met.icTiempoMedio;
+        c = configuracion('tecnologia', tecnologias{t}, ...
+            'lambdaFija', lambdasSim(i), 'algoritmo', 'PS', ...
+            'numSolicitudes', factorCarga(cargasSim(i))*numSolicitudes);
+        r = ejecutarReplicas(c, numReplicas);
+        puntos(i) = r.tiempoMedio;
+        ic(i) = r.icTiempoMedio;
     end
 
     errorbar(ax, lambdasSim, puntos, ic, 'o', 'Color', colores(t,:), ...
@@ -249,13 +282,16 @@ for t = 1:numel(tecnologias)
         'DisplayName', [tecnologias{t} ' (simulacion)']);
 
     % Misma demanda en todas las tecnologias
-    c = configuracion(base{:}, 'tecnologia', tecnologias{t}, ...
+    c = configuracion('tecnologia', tecnologias{t}, ...
         'lambdaFija', lambdaRef, 'algoritmo', 'PS');
-    met = ejecutar(c);
-    tiemposFijos(t,:) = met.tiempoMedioClase';
+    c = configuracion('tecnologia', tecnologias{t}, ...
+        'lambdaFija', lambdaRef, 'algoritmo', 'PS', ...
+        'numSolicitudes', factorCarga(c.rho)*numSolicitudes);
+    r = ejecutarReplicas(c, numReplicas);
+    tiemposFijos(t,:) = r.tiempoMedioClase';
 
     filas{t} = {tecnologias{t}, cfg.lambdaMax, ...
-        mat2str(cfg.capacidad), c.rho, met.tiempoMedio};
+        mat2str(cfg.capacidad), c.rho, r.tiempoMedio, r.icTiempoMedio};
 
 end
 
@@ -278,13 +314,13 @@ set(ax, 'YScale', 'log');
 grid(ax, 'on');
 ylabel(ax, 'Tiempo medio de descarga (s)');
 title(ax, sprintf('Misma demanda (\\lambda = %.3f sol/s), PS', lambdaRef));
-legend(ax, cfg.clases, 'Location', 'northeast');
+legend(ax, clases, 'Location', 'northeast');
 
 guardar(fig, carpeta, 'E3_evolucion_tecnologica');
 
 tabla = cell2table(vertcat(filas{:}), 'VariableNames', ...
     {'Tecnologia','DemandaMaxima_sol_s','Capacidades_Mbps', ...
-    'CargaConDemandaRef','TiempoMedioConDemandaRef_s'});
+    'CargaConDemandaRef','TiempoMedioConDemandaRef_s','IC95_s'});
 
 writetable(tabla, fullfile(carpeta, 'E3_evolucion_tecnologica.csv'));
 
@@ -301,19 +337,22 @@ pesosAlejada = [0.25 0.5 1 2 4 8 16];
 pesosTeo = logspace(log10(0.2), log10(20), 60);
 
 simE4 = nan(numel(pesosAlejada), K);
+icE4 = nan(numel(pesosAlejada), K);
 jainE4 = nan(numel(pesosAlejada), 1);
 teoE4 = nan(numel(pesosTeo), K);
 
 for i = 1:numel(pesosAlejada)
 
-    cfg = configuracion(base{:}, 'algoritmo', 'DPS', ...
+    cfg = configuracion('numSolicitudes', numSolicitudes, ...
+        'algoritmo', 'DPS', ...
         'distribucion', 'exponencial', ...
         'pesosDPS', [1 1 pesosAlejada(i)]);
 
-    met = ejecutar(cfg);
+    r = ejecutarReplicas(cfg, numReplicas);
 
-    simE4(i,:) = met.tiempoMedioClase';
-    jainE4(i) = met.indiceJain;
+    simE4(i,:) = r.tiempoMedioClase';
+    icE4(i,:) = r.icTiempoClase';
+    jainE4(i) = r.indiceJain;
 
 end
 
@@ -338,11 +377,11 @@ hold(ax, 'on');
 for k = 1:K
 
     plot(ax, pesosTeo, teoE4(:,k), '-', 'Color', colores(k,:), ...
-        'LineWidth', 1.5, 'DisplayName', [cfg.clases{k} ' (teoria)']);
+        'LineWidth', 1.5, 'DisplayName', [clases{k} ' (teoria)']);
 
-    plot(ax, pesosAlejada, simE4(:,k), 'o', 'Color', colores(k,:), ...
-        'MarkerFaceColor', colores(k,:), ...
-        'DisplayName', [cfg.clases{k} ' (simulacion)']);
+    errorbar(ax, pesosAlejada, simE4(:,k), icE4(:,k), 'o', ...
+        'Color', colores(k,:), 'MarkerFaceColor', colores(k,:), ...
+        'DisplayName', [clases{k} ' (simulacion)']);
 
 end
 
@@ -365,8 +404,9 @@ title(ax, 'Equidad entre clases');
 
 guardar(fig, carpeta, 'E4_pesos_DPS');
 
-tabla = array2table([pesosAlejada(:), simE4, jainE4], 'VariableNames', ...
-    [{'PesoAlejada'}, strcat('T_', cfg.clases), {'IndiceJain'}]);
+tabla = array2table([pesosAlejada(:), simE4, icE4, jainE4], ...
+    'VariableNames', [{'PesoAlejada'}, strcat('T_', clases), ...
+    strcat('IC_', clases), {'IndiceJain'}]);
 
 writetable(tabla, fullfile(carpeta, 'E4_pesos_DPS.csv'));
 
@@ -386,14 +426,20 @@ etiquetas = {'Uniforme (CV^2=0.08)', 'Exponencial (CV^2=1)', ...
 
 algE5 = {'FIFO','PS','SRPT'};
 
+% Con tamanos muy variables la media muestral converge despacio
+% (depende de momentos altos del tamano): se simulan mas solicitudes.
+numSolicitudesE5 = 5*numSolicitudes;
+
 simE5 = nan(numel(distribuciones), numel(algE5));
+icE5 = nan(size(simE5));
 teoE5 = nan(size(simE5));
 
 for d = 1:numel(distribuciones)
 
-    args = {base{:}, 'distribucion', distribuciones{d}}; %#ok<CCAT>
+    args = {'numSolicitudes', numSolicitudesE5, ...
+        'distribucion', distribuciones{d}};
 
-    if ~isnan(cv2(d)) && strcmp(distribuciones{d}, 'hiperexponencial')
+    if strcmp(distribuciones{d}, 'hiperexponencial')
         args = [args, {'cv2', cv2(d)}]; %#ok<AGROW>
     end
 
@@ -401,10 +447,11 @@ for d = 1:numel(distribuciones)
 
         cfg = configuracion(args{:}, 'algoritmo', algE5{a});
 
-        met = ejecutar(cfg);
+        r = ejecutarReplicas(cfg, numReplicas);
 
-        simE5(d,a) = met.tiempoMedio;
-        teoE5(d,a) = met.tiempoTeorico;
+        simE5(d,a) = r.tiempoMedio;
+        icE5(d,a) = r.icTiempoMedio;
+        teoE5(d,a) = r.tiempoTeorico;
 
     end
 
@@ -424,6 +471,9 @@ for a = 1:numel(algE5)
     x = (1:numel(distribuciones)) - anchoGrupo/2 + ...
         (2*a - 1)*anchoGrupo/(2*numel(algE5));
 
+    errorbar(ax, x, simE5(:,a), icE5(:,a), 'k.', 'LineWidth', 1, ...
+        'HandleVisibility', 'off');
+
     plot(ax, x, teoE5(:,a), 'kd', 'MarkerFaceColor', 'y', ...
         'HandleVisibility', 'off');
 
@@ -438,8 +488,8 @@ legend(ax, b, algE5, 'Location', 'northwest');
 
 guardar(fig, carpeta, 'E5_distribucion_tamano');
 
-tabla = array2table([simE5, teoE5], 'VariableNames', ...
-    [strcat('Sim_', algE5), strcat('Teo_', algE5)], ...
+tabla = array2table([simE5, icE5, teoE5], 'VariableNames', ...
+    [strcat('Sim_', algE5), strcat('IC_', algE5), strcat('Teo_', algE5)], ...
     'RowNames', strrep(etiquetas, '^', ''));
 
 writetable(tabla, fullfile(carpeta, 'E5_distribucion_tamano.csv'), ...
@@ -456,7 +506,7 @@ end
 %  FUNCIONES LOCALES
 %  ========================================================================
 
-function [met, sim] = ejecutar(cfg)
+function met = ejecutar(cfg)
 % Ejecuta una simulacion completa con la configuracion dada.
 
 rng(cfg.semilla);
@@ -467,6 +517,54 @@ tr = trafico(cfg, usr);
 
 sim = modeloMG1(cfg, usr, tr, @planificador);
 met = metricas(cfg, usr, tr, sim);
+
+end
+
+function r = ejecutarReplicas(cfg, numReplicas)
+% Ejecuta numReplicas simulaciones independientes (semillas consecutivas
+% a partir de cfg.semilla) y devuelve la media de cada metrica y el
+% semiancho del IC 95 % entre replicas (t de Student con R-1 g.l.).
+% Con una sola replica se usa el IC por medias por lotes de metricas.m.
+
+semilla0 = cfg.semilla;
+
+lista = cell(1, numReplicas);
+
+for i = 1:numReplicas
+    cfg.semilla = semilla0 + i - 1;
+    lista{i} = ejecutar(cfg);
+end
+
+m = [lista{:}];
+
+tiempos = [m.tiempoMedio];                % 1 x R
+tiemposClase = [m.tiempoMedioClase];      % K x R
+
+r.tiempoMedio = mean(tiempos);
+r.tiempoMedioClase = mean(tiemposClase, 2);
+r.throughputClase = mean([m.throughputClase], 2);
+r.indiceJain = mean([m.indiceJain]);
+r.tiempoTeorico = m(1).tiempoTeorico;
+r.tiempoTeoricoClase = m(1).tiempoTeoricoClase;
+
+if numReplicas >= 2
+    t = tStudent975(numReplicas - 1);
+    r.icTiempoMedio = t*std(tiempos)/sqrt(numReplicas);
+    r.icTiempoClase = t*std(tiemposClase, 0, 2)/sqrt(numReplicas);
+else
+    r.icTiempoMedio = m.icTiempoMedio;
+    r.icTiempoClase = m.icTiempoClase;
+end
+
+end
+
+function f = factorCarga(rho)
+% Multiplicador del numero de solicitudes segun la carga: 1 hasta
+% rho = 0.7, 2 con rho = 0.8 y 3 con rho = 0.9. El tiempo de relajacion
+% de la cola crece como 1/(1-rho)^2 y sin este ajuste los IC de las
+% cargas altas son muy anchos.
+
+f = max(1, ceil(0.3/(1 - rho) - 1e-9));
 
 end
 
