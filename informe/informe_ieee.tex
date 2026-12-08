@@ -292,10 +292,13 @@ a 1,73~s. El índice de Jain pasa de 0,747 (PS) a 0,961 (0,957 simulado)
 y se satura a partir de $w \approx 8$. DPS permite así elegir el
 compromiso entre eficiencia y equidad. Las clases intermedia y alejada
 coinciden con la teoría dentro del IC; la cercana queda entre un 1 y un
-5\,\% por debajo, ligeramente fuera del IC a partir de $w=1$. Con pesos
-grandes su tiempo depende de coincidencias poco frecuentes con descargas
-alejadas largas, que convergen despacio, y los puntos comparten semillas,
-por lo que cinco réplicas pueden subestimar la variabilidad.
+5\,\% por debajo, ligeramente fuera del IC a partir de $w=1$. No es un
+sesgo: con $w=1$ (DPS $=$ PS, fórmula exacta) y 20 réplicas de 40\,000
+solicitudes se obtiene $0{,}537 \pm 0{,}008$~s frente a $0{,}533$~s. Los
+puntos de E4 comparten cinco semillas que quedan un 2\,\% por debajo en
+las tres clases, por lo que el IC subestima la variabilidad; con pesos
+grandes la desviación crece porque el tiempo de los cercanos depende de
+coincidencias poco frecuentes con descargas alejadas largas.
 
 \begin{figure*}[!t]
     \centering
@@ -352,16 +355,16 @@ admisible por 50.
 % -------------------------------------------------------------------------
 \begin{thebibliography}{10}
 
-\bibitem{lassila}
-P.~Lassila, \emph{M/G/1 queue, scheduling and applications}. Dept. of
-Communications and Networking, Aalto University.
-
 \bibitem{ts38300}
 3GPP, ``NR; NR and NG-RAN overall description; Stage 2,'' TS 38.300.
 
 \bibitem{dahlman}
 E.~Dahlman, S.~Parkvall y J.~Sköld, \emph{5G NR: The Next Generation
 Wireless Access Technology}. Academic Press, 2018.
+
+\bibitem{lassila}
+P.~Lassila, \emph{M/G/1 queue, scheduling and applications}. Dept. of
+Communications and Networking, Aalto University.
 
 \bibitem{kleinrock}
 L.~Kleinrock, \emph{Queueing Systems, Vol. II: Computer Applications}.

@@ -392,6 +392,7 @@ El simulador está escrito en MATLAB (R2020a o posterior, sin
         \texttt{planificador.m}  & Reparto de recursos: FIFO, PS, SRPT y DPS. \\
         \texttt{metricas.m}      & Indicadores de rendimiento e intervalos de confianza. \\
         \texttt{modeloTeorico.m} & Resultados analíticos de las cuatro políticas. \\
+        \texttt{tStudent975.m}   & Cuantil de la $t$ de Student para los intervalos de confianza. \\
         \texttt{visualizacion.m} & Figuras de resultados. \\
         \texttt{experimentos.m}  & Barridos E1--E5 (figuras PNG y tablas CSV). \\
         \texttt{interfaz.m}      & Interfaz gráfica. \\
@@ -632,14 +633,17 @@ equidad se satura.
 La simulación reproduce las curvas teóricas de las clases intermedia y
 alejada dentro del IC en los siete puntos. Para la clase cercana, en
 cambio, los valores simulados quedan entre un 1 y un 5\,\% por debajo de
-la teoría, y a partir de $w = 1$ ligeramente fuera del IC. La desviación
-crece con $w$: con pesos grandes, el tiempo de un usuario cercano depende
-sobre todo de que coincida con alguna descarga alejada larga, un suceso
-poco frecuente que hace que la media converja despacio. Además, todos los
-puntos usan las mismas cinco semillas, por lo que sus errores están
-correlacionados y, con solo cinco réplicas, el intervalo puede
-subestimar la variabilidad real. Confirmarlo requeriría repetir este
-experimento con más réplicas.
+la teoría, y a partir de $w = 1$ ligeramente fuera del IC. No se trata de
+un sesgo del simulador: con $w = 1$ DPS coincide con PS, cuya fórmula es
+exacta, y con 20 réplicas de 40\,000 solicitudes la clase cercana da
+$0{,}537 \pm 0{,}008$~s frente a los $0{,}533$~s teóricos. La desviación
+se debe a que todos los puntos de E4 usan las mismas cinco semillas, que
+dan tiempos en torno a un 2\,\% por debajo de la teoría en las tres
+clases; sus errores están correlacionados y, con solo cinco réplicas, el
+intervalo subestima la variabilidad real. La desviación crece con $w$
+porque, con pesos grandes, el tiempo de un usuario cercano depende sobre
+todo de que coincida con alguna descarga alejada larga, un suceso poco
+frecuente que hace que la media converja despacio.
 
 \begin{figure}[H]
     \centering
