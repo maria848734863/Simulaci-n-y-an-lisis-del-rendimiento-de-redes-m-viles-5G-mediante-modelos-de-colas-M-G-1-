@@ -9,9 +9,10 @@
 %  o subir la carpeta del repositorio a Overleaf. Las figuras se leen de
 %  ../resultados/ (o de resultados/ si se sube todo junto en Overleaf).
 %
-%  Los valores marcados con \revisar{...} salen en rojo: proceden de
-%  simulaciones y deben comprobarse tras ejecutar experimentos.m. Para la
-%  version final basta con cambiar la definicion de \revisar (ver abajo).
+%  Los valores de simulacion citados en el texto corresponden a la
+%  ejecucion de experimentos.m del 8 de diciembre de 2026 (10000
+%  solicitudes, 5 replicas). Si se vuelve a ejecutar con otros parametros
+%  hay que revisarlos.
 % =========================================================================
 
 \documentclass[11pt,a4paper]{article}
@@ -30,10 +31,6 @@
 \usepackage[hidelinks]{hyperref}
 
 \graphicspath{{../resultados/}{resultados/}}
-
-% Valores pendientes de comprobar tras ejecutar experimentos.m.
-% Version final: \newcommand{\revisar}[1]{#1}
-\newcommand{\revisar}[1]{\textcolor{red}{#1}}
 
 \newcommand{\E}{\mathbb{E}}
 
@@ -535,8 +532,9 @@ La figura~\ref{fig:e1} compara el tiempo medio de descarga simulado (con
 su IC del 95\,\%) y el teórico para las cuatro políticas con
 $\rho$ entre 0,1 y 0,9. Las curvas teóricas de FIFO, PS y SRPT son
 exactas; la de DPS es una aproximación porque el tamaño es uniforme.
-\revisar{Los valores simulados coinciden con la teoría dentro de los
-intervalos de confianza en todo el rango.} El tiempo medio crece de forma
+Los 27 puntos simulados de FIFO, PS y SRPT coinciden con la teoría dentro
+del intervalo de confianza, y con $\rho = 0{,}7$ DPS queda a menos de un
+1\,\% de su aproximación (1,305 frente a 1,312~s). El tiempo medio crece de forma
 muy rápida al acercarse $\rho$ a 1, como indica el factor $1/(1-\rho)$
 común a todas las fórmulas: con PS pasa de 0,47~s con $\rho = 0{,}1$ a
 4,27~s con $\rho = 0{,}9$. El orden SRPT $<$ FIFO $<$ DPS $<$ PS se
@@ -623,12 +621,25 @@ que con PS no depende de la carga porque los throughputs son
 proporcionales a $C_k$.
 
 Al aumentar $w$ la estación base da más recursos a los usuarios alejados
-(figura~\ref{fig:e4}): su tiempo medio baja \revisar{de unos 2,5~s a unos
-1,6~s}, mientras que el de los cercanos sube \revisar{de unos 0,5~s a unos
-1,7~s}, y el índice de Jain aumenta hasta \revisar{0,96}. Es decir, DPS
-permite elegir el punto de equilibrio entre eficiencia (tiempo medio) y
-equidad entre usuarios cercanos y lejanos, algo que ni FIFO ni PS
-permiten. Por encima de $w \approx 8$ la mejora de equidad se satura.
+(figura~\ref{fig:e4}): al pasar de $w = 1$ a $w = 16$ su tiempo medio
+teórico baja de 2,67 a 1,74~s, mientras que el de los cercanos sube de
+0,53 a 1,73~s, y el índice de Jain aumenta de 0,747 a 0,961 (0,957 en la
+simulación). Es decir, DPS permite elegir el punto de equilibrio entre
+eficiencia (tiempo medio) y equidad entre usuarios cercanos y lejanos,
+algo que ni FIFO ni PS permiten. Por encima de $w \approx 8$ la mejora de
+equidad se satura.
+
+La simulación reproduce las curvas teóricas de las clases intermedia y
+alejada dentro del IC en los siete puntos. Para la clase cercana, en
+cambio, los valores simulados quedan entre un 1 y un 5\,\% por debajo de
+la teoría, y a partir de $w = 1$ ligeramente fuera del IC. La desviación
+crece con $w$: con pesos grandes, el tiempo de un usuario cercano depende
+sobre todo de que coincida con alguna descarga alejada larga, un suceso
+poco frecuente que hace que la media converja despacio. Además, todos los
+puntos usan las mismas cinco semillas, por lo que sus errores están
+correlacionados y, con solo cinco réplicas, el intervalo puede
+subestimar la variabilidad real. Confirmarlo requeriría repetir este
+experimento con más réplicas.
 
 \begin{figure}[H]
     \centering
@@ -651,8 +662,9 @@ teóricos (tabla~\ref{tab:e5}) muestran tres comportamientos distintos:
           (de 0,818 a 0,756~s): cuanto más desiguales son los tamaños,
           más útil es atender primero a los cortos.
 \end{itemize}
-\revisar{Con 50\,000 solicitudes por réplica y 5 réplicas, los valores
-simulados quedan dentro del intervalo de confianza de la teoría.} Este
+Con 5 réplicas de 50\,000 solicitudes, los doce valores simulados quedan
+dentro del IC del 95\,\% de la teoría; por ejemplo, FIFO con H2 y
+$CV^2 = 10$ da $8{,}40 \pm 1{,}43$~s frente a los 8,13~s teóricos. Este
 experimento es el que muestra con más claridad por qué las redes reales,
 donde el tamaño de los flujos es muy variable, no usan FIFO.
 
@@ -723,10 +735,11 @@ Se ha desarrollado un simulador de eventos discretos de una estación base
 móvil como cola M/G/1 multiclase, con cuatro políticas de planificación y
 validación analítica de todas ellas. Las principales conclusiones son:
 \begin{enumerate}
-    \item La simulación reproduce los resultados teóricos de FIFO, PS,
-          SRPT y DPS dentro de los intervalos de confianza, lo que valida
-          tanto el simulador como el uso del modelo M/G/1 para este
-          problema.
+    \item La simulación reproduce los resultados teóricos de FIFO, PS y
+          SRPT dentro de los intervalos de confianza en todos los
+          experimentos, y los de DPS con desviaciones inferiores al
+          5\,\%, lo que valida tanto el simulador como el uso del modelo
+          M/G/1 para este problema.
     \item La congestión y la distancia se combinan de forma
           multiplicativa: con PS cada usuario obtiene $C_k(1-\rho)$. La
           carga de la celda puede pesar más que la distancia a la antena.

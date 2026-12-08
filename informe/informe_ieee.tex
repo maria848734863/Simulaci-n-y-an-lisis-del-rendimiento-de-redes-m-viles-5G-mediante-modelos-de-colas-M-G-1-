@@ -9,9 +9,9 @@
 %  con TeX Live, MiKTeX y Overleaf. Las figuras se leen de ../resultados/
 %  (o de resultados/ si se sube todo junto en Overleaf).
 %
-%  Los valores marcados con \revisar{...} salen en rojo: proceden de
-%  simulaciones y deben comprobarse tras ejecutar experimentos.m.
-%  Version final: \newcommand{\revisar}[1]{#1}
+%  Los valores de simulacion citados corresponden a la ejecucion de
+%  experimentos.m del 8 de diciembre de 2026 (10000 solicitudes,
+%  5 replicas).
 % =========================================================================
 
 \documentclass[conference,a4paper]{IEEEtran}
@@ -28,7 +28,6 @@
 
 \graphicspath{{../resultados/}{resultados/}}
 
-\newcommand{\revisar}[1]{\textcolor{red}{#1}}
 \newcommand{\E}{\mathbb{E}}
 
 \renewcommand{\IEEEkeywordsname}{Palabras clave}
@@ -237,8 +236,8 @@ con pesos $[3\;2\;1]$ acentúa esta diferencia.
 \subsection{E1: validación frente a la carga}
 
 La Fig.~\ref{fig:e1} compara simulación y teoría para $\rho$ de 0,1 a 0,9.
-\revisar{La simulación coincide con la teoría dentro de los IC en todo el
-rango.} El orden SRPT $<$ FIFO $<$ DPS $<$ PS se mantiene y la ventaja de
+Los 27 puntos de FIFO, PS y SRPT coinciden con la teoría dentro del IC, y
+con $\rho = 0{,}7$ DPS queda a menos de un 1\,\% de su aproximación. El orden SRPT $<$ FIFO $<$ DPS $<$ PS se mantiene y la ventaja de
 SRPT crece con la carga; con PS el tiempo medio pasa de 0,47~s
 ($\rho=0{,}1$) a 4,27~s ($\rho=0{,}9$).
 
@@ -287,11 +286,16 @@ capacidad.
 \subsection{E4: pesos de DPS y equidad}
 
 Con tamaños exponenciales (\eqref{eq:dps} exacta) y pesos $[1\;1\;w]$
-(Fig.~\ref{fig:e4}), al aumentar $w$ el tiempo de los usuarios alejados
-baja \revisar{de unos 2,5 a 1,6~s} y el de los cercanos sube
-\revisar{de unos 0,5 a 1,7~s}. El índice de Jain pasa de 0,747 (PS, $w=1$)
-a \revisar{0,96} y se satura a partir de $w \approx 8$. DPS permite así
-elegir el compromiso entre eficiencia y equidad.
+(Fig.~\ref{fig:e4}), al pasar de $w=1$ a $w=16$ el tiempo teórico de los
+usuarios alejados baja de 2,67 a 1,74~s y el de los cercanos sube de 0,53
+a 1,73~s. El índice de Jain pasa de 0,747 (PS) a 0,961 (0,957 simulado)
+y se satura a partir de $w \approx 8$. DPS permite así elegir el
+compromiso entre eficiencia y equidad. Las clases intermedia y alejada
+coinciden con la teoría dentro del IC; la cercana queda entre un 1 y un
+5\,\% por debajo, ligeramente fuera del IC a partir de $w=1$. Con pesos
+grandes su tiempo depende de coincidencias poco frecuentes con descargas
+alejadas largas, que convergen despacio, y los puntos comparten semillas,
+por lo que cinco réplicas pueden subestimar la variabilidad.
 
 \begin{figure*}[!t]
     \centering
@@ -307,8 +311,9 @@ Con la misma media y $CV^2$ creciente (Fig.~\ref{fig:e5}), PS es
 insensible (1,422~s), FIFO crece con $1+CV^2$ (1,19, 1,83, 3,93 y
 8,13~s) y SRPT mejora ligeramente (0,818 a 0,756~s), porque con tamaños
 más desiguales es más útil atender primero a los cortos.
-\revisar{Con 5 réplicas de 50\,000 solicitudes, la simulación queda dentro
-de los IC de la teoría.}
+Con 5 réplicas de 50\,000 solicitudes los doce valores simulados quedan
+dentro del IC de la teoría (FIFO con $CV^2=10$: $8{,}40 \pm 1{,}43$~s
+frente a 8,13~s).
 
 \begin{figure}[!t]
     \centering
@@ -334,8 +339,9 @@ ruido y un planificador \emph{proportional fair}.
 \section{Conclusiones}
 % -------------------------------------------------------------------------
 
-El simulador reproduce los resultados analíticos de FIFO, PS, SRPT y DPS,
-lo que valida el modelo M/G/1 multiclase para este problema. La
+El simulador reproduce los resultados analíticos de FIFO, PS y SRPT
+dentro de los IC, y los de DPS con desviaciones inferiores al 5\,\%, lo
+que valida el modelo M/G/1 multiclase para este problema. La
 congestión y la distancia se combinan de forma multiplicativa, y la
 política de planificación importa tanto como la capacidad: SRPT reduce el
 tiempo medio un 42\,\% respecto a PS, FIFO favorece a los usuarios lejanos

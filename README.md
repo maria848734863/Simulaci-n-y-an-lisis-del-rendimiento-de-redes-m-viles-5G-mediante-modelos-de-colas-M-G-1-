@@ -137,7 +137,7 @@ Requisitos: MATLAB R2020a o posterior. No se necesita ninguna toolbox.
    - E4: efecto del peso de los usuarios alejados en DPS y en la equidad.
    - E5: sensibilidad a la distribución del tamaño (PS es insensible, FIFO no).
 4. Ejecutar `interfaz` para abrir la interfaz gráfica.
-5. Compilar el informe (`informe/informe.tex` o `informe/informe_ieee.tex`) con pdflatex o en Overleaf. Las figuras se leen de `resultados/`, por lo que se actualizan al volver a ejecutar `experimentos`. Los valores en rojo (`\revisar{...}`) proceden de simulaciones y deben comprobarse con los nuevos resultados.
+5. Compilar el informe (`informe/informe.tex` o `informe/informe_ieee.tex`) con pdflatex o en Overleaf. Las figuras se leen de `resultados/`, por lo que se actualizan al volver a ejecutar `experimentos`. Los valores de simulación citados en el texto corresponden a la ejecución de `experimentos` con los parámetros por defecto; si se cambian, hay que revisarlos.
 
 Los parámetros por defecto están en `configuracion.m` y se pueden cambiar sin editar el archivo:
 
@@ -164,7 +164,7 @@ Proyecto en desarrollo.
 - [x] Interfaz gráfica interactiva.
 - [x] Réplicas independientes e intervalos de confianza en todos los experimentos.
 - [x] Borrador del informe final (formato extenso e IEEE).
-- [ ] Ejecutar de nuevo `experimentos` y revisar los valores en rojo del informe.
+- [x] Ejecución de `experimentos` con réplicas (MATLAB R2024b) y revisión de los valores del informe.
 - [ ] Informe final.
 
 ## Autores
