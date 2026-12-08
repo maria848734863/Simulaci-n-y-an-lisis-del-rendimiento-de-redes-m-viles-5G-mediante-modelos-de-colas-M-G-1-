@@ -28,12 +28,27 @@
 \usepackage{xcolor}
 \usepackage{caption}
 \usepackage{float}
+\usepackage{setspace}
+\usepackage{titlesec}
+\usepackage{enumitem}
 \PassOptionsToPackage{hyphens}{url}
 \usepackage[hidelinks]{hyperref}
 
 \graphicspath{{../resultados/}{resultados/}}
 
 \newcommand{\E}{\mathbb{E}}
+
+% Maquetacion: texto mas espaciado y cada seccion en una pagina nueva
+\setstretch{1.2}                               % interlineado
+\setlength{\parskip}{0.7em plus 0.2em}         % espacio entre parrafos
+\newcommand{\sectionbreak}{\clearpage}         % seccion -> pagina nueva
+\titlespacing*{\section}{0pt}{0pt}{1.2em}
+\titlespacing*{\subsection}{0pt}{1.8em}{0.8em}
+\titlespacing*{\paragraph}{0pt}{1.0em}{0.8em}
+\setlist{itemsep=0.4em, topsep=0.6em}           % listas
+\setlength{\intextsep}{1.6em}                  % espacio alrededor de figuras y tablas
+\captionsetup{skip=0.8em}
+\renewcommand{\arraystretch}{1.25}             % filas de las tablas
 
 % Repositorio con el codigo del simulador, los resultados y este informe
 \newcommand{\repositorio}{\url{https://github.com/maria848734863/Simulaci-n-y-an-lisis-del-rendimiento-de-redes-m-viles-5G-mediante-modelos-de-colas-M-G-1-}}
@@ -101,7 +116,7 @@ controlada. El paso de 3G a 5G multiplica por 50 la demanda máxima
 admisible.
 \end{abstract}
 
-\tableofcontents
+{\setstretch{1.0}\setlength{\parskip}{0pt}\tableofcontents}
 \newpage
 
 % -------------------------------------------------------------------------
@@ -149,6 +164,7 @@ fuentes \LaTeX{} de este informe (carpeta \texttt{informe/}). El archivo
           experimentos con otros parámetros.
 \end{itemize}
 
+\enlargethispage{3\baselineskip}  % que la introduccion no se desborde a otra pagina
 \subsection{Estructura del documento}
 
 La sección~\ref{sec:evolucion} resume la evolución de las redes móviles
@@ -485,6 +501,7 @@ expresión ($t_{0{,}975,4} = 2{,}776$). Además:
           un 29\,\% por debajo.
 \end{itemize}
 
+\enlargethispage{2\baselineskip}  % que la seccion no se desborde a otra pagina
 \subsection{Interfaz gráfica}
 
 La función \texttt{interfaz} abre una ventana desde la que se pueden
