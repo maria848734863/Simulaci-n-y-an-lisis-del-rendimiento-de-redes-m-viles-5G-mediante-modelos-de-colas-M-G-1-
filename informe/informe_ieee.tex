@@ -24,11 +24,15 @@
 \usepackage{booktabs}
 \usepackage{xcolor}
 \usepackage{cite}
+\PassOptionsToPackage{hyphens}{url}
 \usepackage[hidelinks]{hyperref}
 
 \graphicspath{{../resultados/}{resultados/}}
 
 \newcommand{\E}{\mathbb{E}}
+
+% Repositorio con el codigo del simulador, los resultados y este informe
+\newcommand{\repositorio}{\url{https://github.com/maria848734863/Simulaci-n-y-an-lisis-del-rendimiento-de-redes-m-viles-5G-mediante-modelos-de-colas-M-G-1-}}
 
 \renewcommand{\IEEEkeywordsname}{Palabras clave}
 
@@ -85,6 +89,11 @@ Siguiendo a Lassila~\cite{lassila}, este trabajo implementa un simulador
 de este sistema con cuatro políticas de planificación, lo valida con sus
 resultados analíticos y lo usa para estudiar la congestión, la distancia,
 la equidad y la evolución 3G--5G.
+
+El código del simulador y de la interfaz gráfica, los resultados de los
+experimentos y las fuentes de este informe están en el repositorio del
+grupo:
+\begin{center}\footnotesize\repositorio\end{center}
 
 % -------------------------------------------------------------------------
 \section{Modelo del sistema}

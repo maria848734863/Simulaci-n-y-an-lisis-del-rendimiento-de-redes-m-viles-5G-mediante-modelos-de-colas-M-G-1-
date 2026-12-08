@@ -28,11 +28,15 @@
 \usepackage{xcolor}
 \usepackage{caption}
 \usepackage{float}
+\PassOptionsToPackage{hyphens}{url}
 \usepackage[hidelinks]{hyperref}
 
 \graphicspath{{../resultados/}{resultados/}}
 
 \newcommand{\E}{\mathbb{E}}
+
+% Repositorio con el codigo del simulador, los resultados y este informe
+\newcommand{\repositorio}{\url{https://github.com/maria848734863/Simulaci-n-y-an-lisis-del-rendimiento-de-redes-m-viles-5G-mediante-modelos-de-colas-M-G-1-}}
 
 \begin{document}
 
@@ -62,6 +66,11 @@
     María Davila\par}
 
     \vfill
+
+    {\small Repositorio del proyecto:\\[0.1cm]
+    \parbox{0.8\textwidth}{\centering\repositorio}\par}
+
+    \vspace{1cm}
 
     {\large Informe final\par}
     \vspace{0.3cm}
@@ -115,6 +124,13 @@ M/G/1. Si además los usuarios tienen velocidades distintas según su
 posición, el sistema es una cola M/G/1 \emph{multiclase}. El trabajo toma
 como referencia el documento \emph{M/G/1 queue, scheduling and
 applications} de P.~Lassila~\cite{lassila}.
+
+Todo el trabajo del grupo está en el repositorio
+\begin{center}\small\repositorio\end{center}
+que contiene el código MATLAB del simulador y de la interfaz gráfica, las
+figuras y tablas de los experimentos (carpeta \texttt{resultados/}) y las
+fuentes \LaTeX{} de este informe (carpeta \texttt{informe/}). El archivo
+\texttt{README.md} explica cómo ejecutarlo.
 
 \subsection{Objetivos}
 
