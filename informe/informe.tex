@@ -31,6 +31,7 @@
 \usepackage{setspace}
 \usepackage{titlesec}
 \usepackage{enumitem}
+\usepackage{array}
 \PassOptionsToPackage{hyphens}{url}
 \usepackage[hidelinks]{hyperref}
 
@@ -69,9 +70,9 @@
 
     \vspace{2.5cm}
 
-    {\huge\bfseries Simulación y análisis del rendimiento de redes móviles 5G mediante modelos de colas M/G/1 multiclase\par}
+    {\huge\bfseries Simulación y análisis del rendimiento de redes móviles del 3G al 5G mediante colas M/G/1 multiclase\par}
     \vspace{0.8cm}
-    {\Large Evolución desde el 3G\par}
+    {\Large Influencia de la congestión, la distancia y la planificación\par}
 
     \vspace{3cm}
 
@@ -171,14 +172,21 @@ La sección~\ref{sec:evolucion} resume la evolución de las redes móviles
 del 3G al 5G. La sección~\ref{sec:teoria} presenta los resultados de
 teoría de colas utilizados. La sección~\ref{sec:modelo} describe el modelo
 del sistema y la sección~\ref{sec:simulador}, la implementación del
-simulador. La sección~\ref{sec:resultados} recoge los experimentos y su
-discusión, la sección~\ref{sec:limitaciones} las limitaciones del modelo y
-la sección~\ref{sec:conclusiones} las conclusiones.
+simulador. La sección~\ref{sec:experimentos} describe los experimentos
+realizados y la sección~\ref{sec:resultados}, sus resultados y su
+discusión. Por último, la sección~\ref{sec:limitaciones} recoge las
+limitaciones del modelo y la sección~\ref{sec:conclusiones}, las
+conclusiones.
 
 % -------------------------------------------------------------------------
 \section{Evolución de las redes móviles: del 3G al 5G}
 \label{sec:evolucion}
 % -------------------------------------------------------------------------
+
+Antes de construir el modelo conviene ver qué tienen en común las tres
+generaciones de redes móviles que se comparan en este trabajo. Esta
+sección resume cómo reparte cada una su capacidad entre los usuarios,
+porque ese reparto es precisamente lo que el modelo de colas representa.
 
 \paragraph{3G (UMTS/HSPA).} La tercera generación introdujo el acceso
 múltiple por división de código de banda ancha (WCDMA) y, con HSPA, un
@@ -207,12 +215,22 @@ un recurso compartido y la velocidad que obtiene cada usuario depende de
 la calidad de su enlace (que empeora con la distancia) y de la política
 con la que la estación base reparte el recurso. Esto es exactamente lo
 que captura un modelo de cola multiclase con distintas disciplinas de
-servicio.
+servicio, cuya teoría se presenta en la sección siguiente.
 
 % -------------------------------------------------------------------------
 \section{Marco teórico}
 \label{sec:teoria}
 % -------------------------------------------------------------------------
+
+La sección anterior ha mostrado que, en 3G, 4G y 5G, la estación base es
+un recurso compartido que se reparte entre las descargas activas. La
+teoría de colas permite cuantificar ese reparto: la estación base se
+modela como un servidor, cada descarga como un trabajo que hay que
+atender y la regla de reparto como la \emph{disciplina de servicio} de la
+cola. Esta sección presenta el modelo M/G/1 multiclase, los resultados
+analíticos de las cuatro disciplinas estudiadas (FIFO, PS, SRPT y DPS),
+que se usarán para validar la simulación, y las medidas de equidad
+entre usuarios.
 
 \subsection{La cola M/G/1 multiclase}
 
@@ -296,10 +314,49 @@ Mitrani e Iasnogorodski~\cite{fayolle}:
 DPS no es insensible: con otras distribuciones~\eqref{eq:dps} es solo
 una aproximación, salvo con pesos iguales.
 
+\subsection{Equidad entre clases}
+\label{sec:equidad-teoria}
+
+Además de la rapidez media interesa cómo se reparte la calidad de
+servicio entre los usuarios cercanos y los alejados. Para ello se usa el
+\emph{throughput de flujo} de cada clase, es decir, la velocidad media
+que percibe una descarga,
+\begin{equation}
+    \theta_k = \frac{8\,\E[X]}{\E[T_k]} \quad \text{(Mbps)},
+\end{equation}
+y el índice de equidad de Jain~\cite{jain} sobre esas velocidades,
+\begin{equation}
+    J = \frac{\left(\sum_k \theta_k\right)^2}{K \sum_k \theta_k^2},
+    \qquad \frac{1}{K} \le J \le 1.
+    \label{eq:jain}
+\end{equation}
+$J = 1$ significa que todas las clases obtienen la misma velocidad y
+$J = 1/K$ (aquí $1/3$) que una sola clase se lleva todo el throughput.
+
+Hay dos ideas distintas de reparto justo, y conviene separarlas:
+\begin{itemize}
+    \item \textbf{Igual velocidad} para todos: es lo que mide $J$. Ninguna
+          política la consigue del todo, porque un usuario alejado tiene
+          una capacidad $C_k$ menor por la propia física del enlace.
+    \item \textbf{Igual ralentización relativa}: cada descarga tarda el
+          mismo múltiplo de lo que tardaría con la estación base vacía.
+          Se mide con el retardo normalizado $\E[T_k]/\E[S_k]$. PS es justa
+          en este sentido: por~\eqref{eq:ps}, todas las clases sufren el
+          mismo factor $1/(1-\rho)$.
+\end{itemize}
+Las políticas que dan prioridad a unas descargas (SRPT a las cortas, DPS a
+las de más peso) mejoran a unos usuarios a costa de otros. El estudio de
+la equidad consiste en ver cuánto se pierde de un lado al ganar en el otro.
+
 % -------------------------------------------------------------------------
 \section{Modelo del sistema}
 \label{sec:modelo}
 % -------------------------------------------------------------------------
+
+Con las herramientas de la sección~\ref{sec:teoria} se construye ahora un
+modelo concreto de una celda móvil: qué clases de usuarios hay, a qué
+velocidad puede servir la estación base a cada una y cómo llegan las
+descargas.
 
 \subsection{Celda y clases de usuarios}
 
@@ -402,6 +459,11 @@ exponencial.
 \label{sec:simulador}
 % -------------------------------------------------------------------------
 
+El modelo anterior se ha implementado en un simulador de eventos
+discretos. Esta sección describe su organización, el algoritmo de
+simulación y las métricas que calcula. Los experimentos que se han
+realizado con él se describen en la sección~\ref{sec:experimentos}.
+
 \subsection{Arquitectura}
 
 El simulador está escrito en MATLAB (R2020a o posterior, sin
@@ -460,46 +522,9 @@ hace más precisa la comparación entre ellas.
 Para cada simulación se calculan el tiempo medio, máximo y mínimo de
 descarga (global y por clase), el throughput global, la utilización, el
 número medio de usuarios (ley de Little), el throughput de flujo por clase
-$\theta_k = 8\,\E[X]/\E[T_k]$, el retardo normalizado $\E[T_k]/\E[S_k]$ y el
-índice de equidad de Jain~\cite{jain} sobre el throughput de las clases,
-\begin{equation}
-    J = \frac{\left(\sum_k \theta_k\right)^2}{K \sum_k \theta_k^2},
-\end{equation}
-que vale 1 cuando todas las clases obtienen el mismo throughput y $1/K$
-en el caso más desigual. Por último, se calcula el resultado teórico de
-la política simulada y el error relativo.
-
-\subsection{Metodología estadística}
-
-Una simulación finita empieza con el sistema vacío, de modo que las
-primeras solicitudes no son representativas del régimen estacionario.
-Por ello se descarta el 10\,\% inicial de las solicitudes (transitorio) en
-todas las métricas.
-
-En una ejecución individual, el intervalo de confianza del 95\,\% se
-obtiene por el método de medias por lotes~\cite{law}: las solicitudes
-válidas se dividen en $B = 20$ lotes consecutivos y
-\begin{equation}
-    \bar{T} \pm t_{0{,}975,\,B-1}\, \frac{s_B}{\sqrt{B}},
-\end{equation}
-donde $s_B$ es la desviación típica de las medias de los lotes.
-
-En los experimentos del informe cada punto es la media de $R = 5$
-\emph{réplicas independientes} (semillas distintas) de 10\,000
-solicitudes, y el intervalo se calcula entre réplicas con la misma
-expresión ($t_{0{,}975,4} = 2{,}776$). Además:
-\begin{itemize}
-    \item Con carga alta la cola tarda más en olvidar su estado inicial
-          (el tiempo de relajación crece como $1/(1-\rho)^2$), por lo
-          que se simulan 2 veces más solicitudes con $\rho = 0{,}8$ y 3
-          veces más con $\rho = 0{,}9$.
-    \item En el experimento de distribuciones (E5) se simulan 5 veces más
-          solicitudes: con tamaños muy variables la media muestral
-          converge despacio. En una primera versión del simulador, con
-          una sola ejecución de 10\,000 solicitudes, FIFO con H2 y
-          $CV^2 = 10$ daba $5{,}78$~s frente a los $8{,}13$~s teóricos,
-          un 29\,\% por debajo.
-\end{itemize}
+$\theta_k$, el retardo normalizado $\E[T_k]/\E[S_k]$ y el índice de Jain
+$J$~\eqref{eq:jain} (sección~\ref{sec:equidad-teoria}). Por último, se
+calcula el resultado teórico de la política simulada y el error relativo.
 
 \enlargethispage{2\baselineskip}  % que la seccion no se desborde a otra pagina
 \subsection{Interfaz gráfica}
@@ -511,13 +536,147 @@ algoritmos), lanzar la simulación y ver las figuras, las tablas de
 validación y un barrido de carga sin editar el código.
 
 % -------------------------------------------------------------------------
+\section{Experimentos}
+\label{sec:experimentos}
+% -------------------------------------------------------------------------
+
+Con el simulador se han diseñado cinco experimentos. El primero comprueba
+que la simulación es correcta y los otros cuatro responden a las
+preguntas del trabajo: cómo influyen la distancia y la congestión, cuánto
+mejora la red al pasar del 3G al 5G, cómo se puede repartir la capacidad
+de forma más equitativa y qué ocurre cuando el tamaño de los archivos es
+muy variable. Esta sección describe qué se varía en cada uno y cómo se
+obtienen los intervalos de confianza; los resultados se presentan en la
+sección~\ref{sec:resultados}.
+
+\subsection{Configuración por defecto}
+
+Salvo que se indique lo contrario, se usa la configuración por defecto:
+5G (capacidades de 500, 250 y 100~Mbps), carga $\rho = 0{,}7$, tamaño de
+archivo uniforme $U(5,15)$~MB y pesos de DPS $[3\;2\;1]$. Cada
+experimento cambia uno o dos de estos parámetros y deja fijos los demás.
+
+\subsection{Diseño de los experimentos}
+
+La tabla~\ref{tab:experimentos} resume los cinco experimentos.
+
+\begin{table}[H]
+    \centering
+    \caption{Experimentos realizados.}
+    \label{tab:experimentos}
+    \small
+    \begin{tabular}{p{0.9cm}>{\raggedright\arraybackslash}p{3.8cm}>{\raggedright\arraybackslash}p{5.2cm}>{\raggedright\arraybackslash}p{2.6cm}}
+        \toprule
+        Exp. & Objetivo & Parámetro que se varía & Políticas \\
+        \midrule
+        E1 & Validar el simulador frente a la teoría
+           & Carga $\rho = 0{,}1, 0{,}2, \dots, 0{,}9$
+           & FIFO, PS, SRPT, DPS \\
+        E2 & Efecto de la distancia y de la congestión
+           & Carga $\rho = 0{,}1, \dots, 0{,}9$; se mide cada clase
+           & PS \\
+        E3 & Evolución 3G, 4G y 5G
+           & Tecnología y demanda $\lambda$ (sol/s); además, la misma
+             demanda en las tres
+           & PS \\
+        E4 & Equidad entre clases
+           & Peso de los alejados $w = 0{,}25$ a $16$ (pesos $[1\;1\;w]$),
+             tamaño exponencial
+           & DPS \\
+        E5 & Sensibilidad al tamaño de archivo
+           & Distribución: uniforme, exponencial, H2 con $CV^2 = 4$ y 10
+             (misma media)
+           & FIFO, PS, SRPT \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+En todos los experimentos se representan juntos el valor simulado y el
+teórico. En E4 se usa el tamaño exponencial porque es el único para el
+que la fórmula de DPS~\eqref{eq:dps} es exacta, y en E5 se deja fuera DPS
+por el mismo motivo. Los experimentos se ejecutan con
+\texttt{experimentos.m}, que guarda cada figura en PNG y cada tabla en CSV
+en la carpeta \texttt{resultados/}.
+
+\subsection{Metodología estadística}
+\label{sec:ic}
+
+\paragraph{Transitorio.} Cada simulación empieza con la celda vacía, de
+modo que las primeras descargas son más rápidas de lo normal y no
+representan el régimen estacionario. Por ello se descarta el 10\,\%
+inicial de las solicitudes en todas las métricas.
+
+\paragraph{Réplicas.} Cada punto de los experimentos se simula $R = 5$
+veces con semillas distintas (réplicas independientes) de 10\,000
+solicitudes. Sea $\bar T_r$ el tiempo medio de descarga de la réplica
+$r$, calculado con sus solicitudes válidas. El valor que se representa es
+la media de las réplicas,
+\begin{equation}
+    \hat T = \frac{1}{R}\sum_{r=1}^{R} \bar T_r,
+    \qquad
+    s_R^2 = \frac{1}{R-1}\sum_{r=1}^{R} \left(\bar T_r - \hat T\right)^2,
+\end{equation}
+donde $s_R$ es la desviación típica \emph{entre réplicas}.
+
+\paragraph{Intervalo de confianza.} El intervalo de confianza del 95\,\%
+para el tiempo medio es
+\begin{equation}
+    \hat T \pm h,
+    \qquad
+    h = t_{0{,}975;\,R-1}\, \frac{s_R}{\sqrt{R}},
+    \label{eq:ic}
+\end{equation}
+donde $t_{0{,}975;\,R-1}$ es el cuantil 0,975 de la $t$ de Student con
+$R-1$ grados de libertad ($t_{0{,}975;\,4} = 2{,}776$ con cinco réplicas)
+y $h$ es el \emph{semiancho} del intervalo. Se usa la $t$ de Student y no
+la normal porque $s_R$ se estima con muy pocas réplicas. El intervalo
+supone que las $\bar T_r$ son independientes, lo que se cumple al usar
+semillas distintas, y aproximadamente normales, lo que se justifica por el
+teorema central del límite, ya que cada una es la media de miles de
+descargas. Lo mismo se hace con el tiempo de cada clase.
+
+\paragraph{Cómo se interpreta.} Si se repitiera el experimento muchas
+veces, el 95\,\% de los intervalos así construidos contendría el tiempo
+medio real del sistema. Por eso se dice que la simulación \emph{coincide
+con la teoría} cuando el valor teórico cae dentro del intervalo, es
+decir, cuando $|\hat T - \E[T]| \le h$. En las figuras, las barras de
+error dibujan $\hat T \pm h$. El intervalo se refiere al \emph{tiempo
+medio}, no al tiempo de una descarga concreta, que varía mucho más. Como
+ejemplo, en E1 con PS y $\rho = 0{,}1$ se obtiene $0{,}473 \pm 0{,}009$~s
+(una precisión del 2\,\%), y con $\rho = 0{,}9$, $4{,}29 \pm 0{,}48$~s
+(11\,\%): con más carga la variabilidad es mucho mayor.
+
+\paragraph{Intervalo con una sola ejecución.} Cuando se lanza una única
+simulación (por ejemplo desde \texttt{main} o la interfaz) no hay
+réplicas, y no se puede usar la desviación típica de las descargas
+individuales, porque descargas consecutivas están correlacionadas: si una
+tarda mucho, la siguiente también suele tardar. En ese caso se usa el
+método de medias por lotes~\cite{law}: las solicitudes válidas se
+dividen en $B = 20$ lotes consecutivos, se calcula la media de cada lote
+y se aplica~\eqref{eq:ic} con esas $B$ medias en lugar de las réplicas
+($t_{0{,}975;\,19} = 2{,}093$). Los lotes son lo bastante largos para que
+sus medias sean casi independientes.
+
+\paragraph{Longitud de las simulaciones.} Con carga alta la cola tarda
+más en olvidar su estado inicial (el tiempo de relajación crece como
+$1/(1-\rho)^2$), por lo que se simulan 2 veces más solicitudes con
+$\rho = 0{,}8$ y 3 veces más con $\rho = 0{,}9$. En E5 se simulan 5 veces
+más (50\,000 por réplica): con tamaños muy variables la media muestral
+converge despacio. En una primera versión del simulador, con una sola
+ejecución de 10\,000 solicitudes, FIFO con H2 y $CV^2 = 10$ daba
+$5{,}78$~s frente a los $8{,}13$~s teóricos, un 29\,\% por debajo.
+
+% -------------------------------------------------------------------------
 \section{Resultados}
 \label{sec:resultados}
 % -------------------------------------------------------------------------
 
-Salvo que se indique lo contrario, se usa la configuración por defecto:
-5G, $\rho = 0{,}7$, tamaño uniforme $U(5,15)$~MB y pesos de DPS
-$[3\;2\;1]$.
+Esta sección presenta primero los resultados teóricos con la
+configuración por defecto, que sirven de referencia, y la equidad que
+consigue cada política. Después se discuten los cinco experimentos
+descritos en la sección~\ref{sec:experimentos}. Los intervalos de
+confianza son siempre del 95\,\% y se calculan como se indica en la
+sección~\ref{sec:ic}.
 
 \subsection{Resultados teóricos de referencia}
 
@@ -559,6 +718,64 @@ Se observan varios hechos:
     \item \textbf{DPS} con pesos $[3\;2\;1]$ acentúa aún más la ventaja
           de los usuarios cercanos y es la peor opción para los alejados.
 \end{itemize}
+
+\subsection{Equidad entre clases}
+\label{sec:equidad}
+
+La tabla~\ref{tab:equidad} traduce los tiempos de la
+tabla~\ref{tab:referencia} a las medidas de equidad de la
+sección~\ref{sec:equidad-teoria}: la velocidad de cada clase, el índice
+de Jain, cuántas veces tarda más un usuario alejado que uno cercano y el
+retardo normalizado.
+
+\begin{table}[H]
+    \centering
+    \caption{Equidad entre clases (teoría). 5G, $\rho = 0{,}7$, tamaño
+             uniforme, pesos DPS $[3\;2\;1]$.}
+    \label{tab:equidad}
+    \small
+    \begin{tabular}{lrrrcccc}
+        \toprule
+        & \multicolumn{3}{c}{Velocidad $\theta_k$ (Mbps)}
+        & & & \multicolumn{2}{c}{$\E[T_k]/\E[S_k]$} \\
+        \cmidrule(lr){2-4} \cmidrule(lr){7-8}
+        Política & Cerc. & Interm. & Alej. & Jain $J$
+                 & $T_{\text{alej}}/T_{\text{cerc}}$ & Cerc. & Alej. \\
+        \midrule
+        FIFO & 87,1  & 74,2  & 51,3 & 0,958 & 1,7 & 5,74 & 1,95 \\
+        PS   & 150,1 & 75,0  & 30,0 & 0,747 & 5,0 & 3,33 & 3,33 \\
+        SRPT & 432,4 & 184,8 & 43,5 & 0,652 & 9,9 & 1,16 & 2,30 \\
+        DPS  & 247,7 & 100,5 & 28,4 & 0,654 & 8,7 & 2,02 & 3,52 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+Se ve claramente el conflicto entre rapidez y equidad:
+\begin{itemize}
+    \item \textbf{SRPT}, la política más rápida en media, es la
+          \emph{menos} equitativa ($J = 0{,}652$): un usuario cercano
+          descarga a 432~Mbps y uno alejado a 43~Mbps, diez veces menos.
+          Las descargas de los alejados son largas y SRPT las deja para
+          el final.
+    \item \textbf{FIFO} es la más equitativa en velocidad ($J = 0{,}958$),
+          porque todos esperan lo mismo en la cola y esa espera común
+          pesa más que la diferencia de capacidades. A cambio, el usuario
+          cercano tarda casi 6 veces lo que tardaría con la celda vacía.
+    \item \textbf{PS} es justa en el otro sentido: todas las clases
+          tardan 3,33 veces su tiempo con la celda vacía, que es
+          $1/(1-\rho)$ con $\rho = 0{,}7$. Su índice de Jain (0,747) solo
+          refleja la diferencia de capacidades, por lo que no depende de
+          la carga.
+    \item \textbf{DPS} con pesos $[3\;2\;1]$ favorece a los cercanos y
+          queda casi tan desigual como SRPT, sin ser tan rápida. Sin
+          embargo, los pesos se pueden elegir a favor de los alejados: es
+          lo que se estudia en el experimento E4
+          (sección~\ref{sec:e4}), donde $J$ llega a 0,961.
+\end{itemize}
+En resumen, no existe una política que sea a la vez la más rápida y la
+más justa. El operador debe decidir cuánta rapidez media está dispuesto
+a perder para que los usuarios del borde de la celda no queden
+relegados.
 
 \subsection{E1: validación frente a la carga}
 
@@ -647,6 +864,7 @@ está prácticamente vacía con esta demanda.
 \end{figure}
 
 \subsection{E4: pesos de DPS y equidad}
+\label{sec:e4}
 
 En este experimento se usan tamaños exponenciales, para los que la
 fórmula~\eqref{eq:dps} es exacta, y pesos $[1\;1\;w]$ con $w$ entre 0,25 y
@@ -783,10 +1001,12 @@ validación analítica de todas ellas. Las principales conclusiones son:
     \item La política de planificación importa tanto como la capacidad:
           con la misma red y la misma carga, SRPT reduce el tiempo medio
           un 42\,\% respecto a PS.
-    \item No hay una política mejor para todos: SRPT minimiza el tiempo
-          medio, FIFO favorece a los usuarios lejanos cuando los tamaños
-          son poco variables y DPS permite ajustar la equidad entre
-          clases mediante los pesos.
+    \item No hay una política mejor para todos: rapidez y equidad están
+          enfrentadas. SRPT minimiza el tiempo medio pero es la menos
+          equitativa (índice de Jain 0,652); FIFO es la más equitativa en
+          velocidad (0,958) cuando los tamaños son poco variables; PS
+          reparte por igual la ralentización, y DPS permite elegir el
+          punto de equilibrio mediante los pesos (de 0,747 a 0,961).
     \item Con tamaños muy variables FIFO se degrada mucho, mientras que PS
           es insensible y SRPT mejora.
     \item El paso de 3G a 5G multiplica la demanda admisible por 50. Con
